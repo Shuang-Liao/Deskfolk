@@ -17,7 +17,7 @@ const names = [
   'review',
   'deployment',
   'knowledge',
-].map((s) => 'phm-' + s)
+].map((s) => 'deskfolk-' + s)
 function identity(thread) {
   const spawn = thread.source?.subAgent?.thread_spawn
   const role = thread.agentRole || spawn?.agent_role
@@ -26,7 +26,7 @@ function identity(thread) {
   const pathName = /^\/root\/([a-z-]+)$/.exec(agentPath || '')?.[1]
   const name = role || pathName || ''
   return {
-    slot: names.indexOf(name.startsWith('phm-') ? name : 'phm-' + name),
+    slot: names.indexOf(name.startsWith('deskfolk-') ? name : 'deskfolk-' + name),
     agent: [thread.agentNickname || spawn?.agent_nickname, role, agentPath].filter(Boolean).join(' · '),
   }
 }
@@ -59,7 +59,7 @@ function profile(dir, i) {
     return {
       name: '主管',
       developer_instructions:
-        '你是 PHM 研发主管。遵循所选项目的 AGENTS.md，分析需求并按职责分工。仅在实际支持且有明确分派证据时报告子任务与角色。',
+        '你是 Deskfolk 研发主管。遵循所选项目的 AGENTS.md，分析需求并按职责分工。仅在实际支持且有明确分派证据时报告子任务与角色。',
     }
   if (!Number.isInteger(i) || !names[i]) throw Error('无效的工位')
   const file = fs.realpathSync(path.join(dir, '.codex', 'agents', names[i] + '.toml'))
@@ -118,7 +118,7 @@ function action(item) {
       return (
         '工具 · ' +
         item.tool +
-        (item.tool === 'phm_read_source' ? ' · ' + cut(item.arguments?.path) : '')
+        (item.tool === 'deskfolk_read_source' ? ' · ' + cut(item.arguments?.path) : '')
       )
     case 'fileChange':
       return '文件改动 · ' + (item.changes || []).map((c) => c.path).join('、')
@@ -152,7 +152,7 @@ class Studio {
       this.known = saved.threads || {}
     } catch {}
     const dir = [saved?.dir, ...candidates].map(project).find(Boolean) || ''
-    // Upgrade 0.2.0 only from this user's own PHM history. Explicit removal stays empty.
+    // Upgrade 0.2.0 only from this user's own Deskfolk history. Explicit removal stays empty.
     if (same(dir, saved?.dir)) {
       const previous = Object.keys(this.known)
         .reverse()
@@ -351,7 +351,7 @@ class Studio {
       approvalsReviewer: 'user',
       sandbox: writable ? 'workspace-write' : 'read-only',
       developerInstructions: [
-        'PHM AI Studio。岗位配置 ' + p.name + '。',
+        'Deskfolk。岗位配置 ' + p.name + '。',
         p.developer_instructions,
         '命令无响应或终端初始化失败时停止重试，报告具体失败步骤。不要为了规避超时申请沙箱外执行。未执行或未验证的构建不可报告为成功。',
         '遵循项目 AGENTS.md。未经用户本次明确授权，禁止数据库写入、生产发布、推送、破坏性操作和外部消息。遇到这些操作先停止并列明影响向用户请示。不得绕过沙箱。用中文汇报执行证据。',

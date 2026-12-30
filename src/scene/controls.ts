@@ -5,6 +5,7 @@ import { arrivalAt, points, type Obstacle } from './layout'
 interface ControlOptions {
   canvas: HTMLCanvasElement
   camera: StudioCamera
+  expanded: () => boolean
   blocks: Obstacle[]
   avatar: T.Object3D
   halo: T.Object3D
@@ -15,6 +16,7 @@ interface ControlOptions {
 export function createControls({
   canvas,
   camera,
+  expanded,
   blocks,
   avatar,
   halo,
@@ -129,7 +131,7 @@ export function createControls({
   function free(x: number, z: number) {
     return (
       Math.abs(x) < 12.67 &&
-      Math.abs(z) < 6.31 &&
+      (Math.abs(z) < 6.31 || (expanded() && Math.abs(x)<5.5 && z>=6.3 && z<9.8)) &&
       !blocks.some(
         ([l, r, b, t]) => x > l - 0.247 && x < r + 0.247 && z > b - 0.247 && z < t + 0.247,
       )

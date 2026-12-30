@@ -47,6 +47,9 @@ const {
   zoom,
   overview,
   focus,
+  activity,
+  portrait,
+  react,
   replace,
 } = useScene(props, (index) => emit('open', index))
 
@@ -61,11 +64,24 @@ useKeyboard({
   toggleTags: () => (tags.value = !tags.value),
 })
 
-defineExpose({ fp, tags, software, high, mode, locate, pause, focus, overview, replace })
+defineExpose({
+  activity,
+  react,
+  fp,
+  tags,
+  software,
+  high,
+  mode,
+  locate,
+  pause,
+  focus,
+  overview,
+  replace,
+})
 </script>
 
 <template>
-  <section class="stage">
+  <section class="stage" :class="{ portrait }">
     <canvas ref="canvas"></canvas>
     <div v-if="!ready" class="load">{{ error || '正在布置工作室…' }}</div>
     <div v-show="!fp && ready" class="labels">
@@ -83,7 +99,9 @@ defineExpose({ fp, tags, software, high, mode, locate, pause, focus, overview, r
           place: i >= STAFF_COUNT,
           assigned: live && i < STAFF_COUNT && !!screens[i]?.id,
           problem: live && ['有工具失败', '失败', '未确认', '已中断'].includes(station.status),
-          active: live ? screens[i]?.status === '工作中' : i === current && demo.phase !== 4,
+          active:
+            station.status === '模拟协作' ||
+            (live ? screens[i]?.status === '工作中' : i === current && demo.phase !== 4),
         }"
         :title="
           i < STAFF_COUNT
@@ -133,3 +151,12 @@ defineExpose({ fp, tags, software, high, mode, locate, pause, focus, overview, r
     />
   </section>
 </template>
+
+<style scoped>
+.portrait > :not(canvas) {
+  visibility: hidden !important;
+}
+.portrait .labels {
+  display: none !important;
+}
+</style>

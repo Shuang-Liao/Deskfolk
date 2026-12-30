@@ -1,7 +1,7 @@
 {
-  "name": "phm-ai-studio",
-  "version": "0.2.4",
-  "description": "PHM 数字员工工作室 · 3D 体验版",
+  "name": "deskfolk",
+  "version": "0.3.0",
+  "description": "Deskfolk 工位小镇 · 3D 体验版",
   "main": "main.cjs",
   "scripts": {
     "test": "node tests/smoke.mjs",
@@ -9,7 +9,8 @@
     "build": "vue-tsc --noEmit && vite build",
     "start": "electron .",
     "package": "npm run build && node package.mjs",
-    "test:bridge": "node --test tests/bridge.test.cjs"
+    "test:bridge": "node --test tests/bridge.test.cjs",
+    "test:town": "node tests/town.mjs && node tests/interactions.mjs"
   },
   "keywords": [
     "3d-office",
@@ -39,11 +40,11 @@
     "vite": "^7.3.8",
     "vue-tsc": "^3.4.5"
   },
-  "productName": "PHM AI Studio",
+  "productName": "Deskfolk",
   "private": true,
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Shuang-Liao/PHM-AI-Studio.git"
+    "url": "git+https://github.com/Shuang-Liao/Deskfolk.git"
   }
 }

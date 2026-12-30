@@ -1,4 +1,4 @@
-name = "phm-web"
+name = "deskfolk-web"
 description = "分析组件结构与窄屏布局"
 sandbox_mode = "read-only"
 developer_instructions = "请分析组件结构与窄屏布局。只读分析，区分事实与待确认项。"

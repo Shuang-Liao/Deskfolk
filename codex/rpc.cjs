@@ -124,7 +124,7 @@ class Rpc extends EventEmitter {
   }
   async init() {
     const result = await this.request('initialize', {
-      clientInfo: { name: 'phm_ai_studio', title: 'PHM AI Studio', version: '0.2.4' },
+      clientInfo: { name: 'deskfolk', title: 'Deskfolk', version: '0.3.0' },
       capabilities: { experimentalApi: true },
     })
     this.write({ method: 'initialized' })

@@ -3,12 +3,12 @@ const { Studio } = require('./codex/studio.cjs')
 const { pathToFileURL } = require('node:url')
 const path = require('node:path')
 const fs = require('node:fs')
-app.setName('PHM AI Studio Community')
+app.setName('Deskfolk')
 // One visible office per Windows profile. Test profiles use separate user-data directories.
 if (!app.requestSingleInstanceLock()) app.quit()
 else
   app.whenReady().then(() => {
-    const version = 'PHM AI Studio ' + app.getVersion() + ' · Electron ' + process.versions.electron
+    const version = 'Deskfolk ' + app.getVersion() + ' · Electron ' + process.versions.electron
     console.info(version)
     fs.mkdirSync(app.getPath('userData'), { recursive: true })
     fs.appendFileSync(
@@ -18,7 +18,7 @@ else
     Menu.setApplicationMenu(null)
     const { width, height } = screen.getPrimaryDisplay().workAreaSize
     const win = new BrowserWindow({
-      title: 'PHM AI Studio ' + app.getVersion(),
+      title: 'Deskfolk ' + app.getVersion(),
       width: Math.min(1520, width),
       height: Math.min(950, height),
       minWidth: Math.min(1024, width),
@@ -49,13 +49,13 @@ else
       watchId: process.argv.find((s) => s.startsWith('--watch-thread='))?.split('=')[1],
       candidates: [],
       publish: (state) => {
-        if (!win.isDestroyed()) win.webContents.send('phm:state', state)
+        if (!win.isDestroyed()) win.webContents.send('deskfolk:state', state)
       },
       approve: async ({ command, cwd, reason, root, change }) => {
         if (!change && !command) return false
         const { response } = await dialog.showMessageBox(win, {
           type: 'question',
-          title: 'PHM AI Studio ' + app.getVersion() + ' · Codex 单次授权',
+          title: 'Deskfolk ' + app.getVersion() + ' · Codex 单次授权',
           message: change ? '允许这次文件操作？' : '允许这次命令执行？',
           detail: [
             'Codex 正在请求额外权限。仅在确认操作和范围后允许，拒绝会取消这次操作。',
@@ -73,7 +73,7 @@ else
         return response === 1
       },
     })
-    ipcMain.handle('phm:codex', async (event, op, args) => {
+    ipcMain.handle('deskfolk:codex', async (event, op, args) => {
       if (
         event.sender !== win.webContents ||
         event.senderFrame !== win.webContents.mainFrame ||
@@ -110,7 +110,7 @@ else
     })
     win.on('closed', () => {
       studio.stop()
-      ipcMain.removeHandler('phm:codex')
+      ipcMain.removeHandler('deskfolk:codex')
     })
     win.loadFile(home)
   })

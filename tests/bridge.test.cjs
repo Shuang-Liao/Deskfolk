@@ -14,11 +14,11 @@ test('only a server role and correct parent identify a specialist; deltas, compl
     t = s.state.task,
     id = randomUUID(),
     generic = randomUUID()
-  s.event('thread/started', { thread: { id, parentThreadId: randomUUID(), agentRole: 'phm-web' } })
+  s.event('thread/started', { thread: { id, parentThreadId: randomUUID(), agentRole: 'deskfolk-web' } })
   assert.deepEqual(t.child, {})
-  s.event('thread/started', { thread: { id, parentThreadId: t.id, agentRole: 'phm-web' } })
+  s.event('thread/started', { thread: { id, parentThreadId: t.id, agentRole: 'deskfolk-web' } })
   s.event('thread/started', {
-    thread: { id: generic, parentThreadId: t.id, agentNickname: 'phm-web', agentRole: null },
+    thread: { id: generic, parentThreadId: t.id, agentNickname: 'deskfolk-web', agentRole: null },
   })
   assert.equal(t.child[id].slot, 4)
   assert.equal(t.child[generic].slot, -1)
@@ -113,7 +113,7 @@ test('supervisor discovers a child by metadata even without thread/started and k
   const thread = {
     id,
     parentThreadId: t.id,
-    agentRole: 'phm-mobile',
+    agentRole: 'deskfolk-mobile',
     source: { subAgent: { thread_spawn: { agent_path: '/root/mobile_build' } } },
     cwd: dir,
     updatedAt: 42,
@@ -187,7 +187,7 @@ test('interrupted follow-up preserves the previous child reply and does not clai
   s.call = async (method) => ({
     data:
       method === 'thread/list'
-        ? [{ id, parentThreadId: t.id, cwd: process.cwd(), agentRole: 'phm-mobile' }]
+        ? [{ id, parentThreadId: t.id, cwd: process.cwd(), agentRole: 'deskfolk-mobile' }]
         : [
             {
               id: 'now',
@@ -254,8 +254,8 @@ test('a read-only probe stays read-only and cannot be used as proof of writes', 
       if (method === 'config/read') return { config: { windows: { sandbox: 'elevated' } } }
       assert.equal(method, 'command/exec')
       assert.equal(p.sandboxPolicy.type, 'readOnly')
-      assert.equal(p.command.at(-1), 'echo PHM_STUDIO_READY')
-      return { exitCode: 0, stdout: 'PHM_STUDIO_READY' }
+      assert.equal(p.command.at(-1), 'echo DESKFOLK_READY')
+      return { exitCode: 0, stdout: 'DESKFOLK_READY' }
     },
   }
   await checkSandbox(rpc, process.cwd(), false)
@@ -268,7 +268,7 @@ test('wrong readback or wrong root cannot pass a writable probe', async () => {
       request: async (m, p) => {
         if (m === 'config/read') return { config: { windows: { sandbox: 'mxc' } } }
         if (m === 'windowsSandbox/readiness') return { status: 'ready' }
-        const id = p.command.at(-1).match(/phm-studio-([a-f0-9-]+)\.tmp/)[1]
+        const id = p.command.at(-1).match(/deskfolk-studio-([a-f0-9-]+)\.tmp/)[1]
         const root = wrongRoot ? path.dirname(process.cwd()) : process.cwd()
         return {
           exitCode: 0,

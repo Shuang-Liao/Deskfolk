@@ -36,7 +36,11 @@ const emit = defineEmits<{
       <SquarePen />
     </button>
   </div>
-  <div class="card">
+  <div v-if="status==='模拟协作'" class="card">
+    <small><Monitor/>小镇 · 模拟协作</small>
+    <button class="outline" @click="emit('show','town')">查看交接记录</button>
+  </div>
+  <div v-else class="card">
     <small
       ><Monitor />当前任务 <em>{{ status }}</em></small
     >

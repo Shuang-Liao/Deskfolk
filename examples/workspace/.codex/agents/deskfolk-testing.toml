@@ -1,4 +1,4 @@
-name = "phm-testing"
+name = "deskfolk-testing"
 description = "按优先级给出边界测试用例"
 sandbox_mode = "read-only"
 developer_instructions = "请按优先级给出边界测试用例。只读分析，区分事实与待确认项。"

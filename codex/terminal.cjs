@@ -7,7 +7,7 @@ function writeProbe(id) {
   return [
     "$ErrorActionPreference='Stop'",
     '$root = [Environment]::CurrentDirectory',
-    "$file = [IO.Path]::Combine($root, '.phm-studio-" + id + ".tmp')",
+    "$file = [IO.Path]::Combine($root, '.deskfolk-studio-" + id + ".tmp')",
     "$bytes = [Text.Encoding]::ASCII.GetBytes('" + id + "')",
     '$stream = [IO.FileStream]::new($file, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)',
     "try { $stream.Write($bytes,0,$bytes.Length); $stream.Flush($true); $stream.Position=0; $copy=[byte[]]::new($bytes.Length); if ($stream.Read($copy,0,$copy.Length) -ne $bytes.Length) { throw 'Short read' } } finally { $stream.Dispose() }",
@@ -18,7 +18,7 @@ function writeProbe(id) {
 }
 
 async function checkSandbox(rpc, cwd, write) {
-  if (!cwd || !path.isAbsolute(cwd) || !rpc || rpc.dead) throw Error('请先连接 Codex 并选择 PHM 工程')
+  if (!cwd || !path.isAbsolute(cwd) || !rpc || rpc.dead) throw Error('请先连接 Codex 并选择 项目')
   const system = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')
   const id = randomUUID()
   const started = Date.now()
@@ -38,7 +38,7 @@ async function checkSandbox(rpc, cwd, write) {
         '-Command',
         writeProbe(id),
       ]
-    : [path.join(system, 'cmd.exe'), '/d', '/c', 'echo PHM_STUDIO_READY']
+    : [path.join(system, 'cmd.exe'), '/d', '/c', 'echo DESKFOLK_READY']
   const sandboxPolicy = write
     ? {
         type: 'workspaceWrite',
@@ -68,7 +68,7 @@ async function checkSandbox(rpc, cwd, write) {
     const actual = Buffer.from(lines[0], 'base64').toString('utf8')
     if (!path.isAbsolute(actual) || path.relative(cwd, actual) !== '')
       throw Error('终端实际工作目录与所选项目不一致')
-  } else if (result.stdout.trim() !== 'PHM_STUDIO_READY') throw Error('只读命令没有返回预期内容')
+  } else if (result.stdout.trim() !== 'DESKFOLK_READY') throw Error('只读命令没有返回预期内容')
   return Date.now() - started
 }
 module.exports = { checkSandbox }

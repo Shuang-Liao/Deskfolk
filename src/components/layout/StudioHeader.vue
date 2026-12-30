@@ -7,8 +7,10 @@ import {
   Settings2,
   Maximize,
   Minimize,
+  Coins,
   Clock3,
 } from 'lucide-vue-next'
+import { town } from '../../composables/town'
 import { useLive } from '../../composables/useLive'
 import type { Panel } from '../../types/studio'
 
@@ -56,7 +58,8 @@ onBeforeUnmount(() => {
     <div class="brand">
       <div class="brandIcon"><i /><i /><i /></div>
       <div>
-        <b>PHM <em>AI</em> Studio</b><small>数字员工工作室</small>
+        <b>Desk<em>folk</em></b
+        ><small>工位小镇</small>
       </div>
     </div>
     <button
@@ -66,13 +69,17 @@ onBeforeUnmount(() => {
       @click="live ? emit('show', 'task') : emit('show', 'prefs')"
     >
       <i />{{ live ? 'Codex · ' + state.connection : '模拟演示'
-      }}<span class="buildTag">v0.2.4</span>
+      }}<span class="buildTag">v0.3.0</span>
     </button>
     <div class="switch">
       <button :class="{ on: !fp }" @click="emit('mode', false)"><Boxes />微缩全景</button
       ><button :class="{ on: fp }" @click="emit('mode', true)"><Footprints />第一人称</button>
     </div>
     <div class="tools">
+      <button class="townLink" aria-label="经营小镇" @click="emit('show', 'town')">
+        <Coins />小镇 · {{ town.coins
+        }}{{ town.event >= 0 || town.project?.stage === 3 ? ' •' : '' }}
+      </button>
       <span class="time"><Clock3 />{{ time }}</span>
       <button title="操作指南" @click="emit('show', 'help')"><HelpCircle /></button
       ><button title="工作室设置" @click="emit('show', 'prefs')"><Settings2 /></button>
@@ -82,3 +89,15 @@ onBeforeUnmount(() => {
     </div>
   </header>
 </template>
+<style scoped>
+.townLink {
+  color: #ffdb8d;
+  background: #ffc85812;
+  border: 1px solid #ffd56c44;
+}
+@media (max-width: 1200px) {
+  .time {
+    display: none;
+  }
+}
+</style>
