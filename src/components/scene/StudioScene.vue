@@ -3,12 +3,14 @@ import { BriefcaseBusiness, Presentation, Coffee } from 'lucide-vue-next'
 import { useScene } from '../../composables/useScene'
 import { useKeyboard } from '../../composables/useKeyboard'
 import { MEETING_ROOM, STAFF_COUNT } from '../../constants/studio'
-import { live, screens } from '../../live'
-import type { Person } from '../../people'
+import { useLive } from '../../composables/useLive'
+import type { Person } from '../../types/person'
 import type { DemoTask, Panel, Workstation } from '../../types/studio'
 import StudioToolbar from '../layout/StudioToolbar.vue'
 import SceneSummary from './SceneSummary.vue'
 import SceneControls from './SceneControls.vue'
+
+const { live, screens } = useLive()
 
 const props = defineProps<{
   team: Person[]

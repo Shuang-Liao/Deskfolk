@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { RotateCcw } from 'lucide-vue-next'
-import { live, busy, pending } from '../../live'
+import { useLive } from '../../composables/useLive'
+
+const { live, busy, pending } = useLive()
 
 defineProps<{ software: boolean }>()
 const tags = defineModel<boolean>('tags', { required: true })

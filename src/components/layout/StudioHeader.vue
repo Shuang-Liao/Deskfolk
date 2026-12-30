@@ -9,8 +9,10 @@ import {
   Minimize,
   Clock3,
 } from 'lucide-vue-next'
-import { live, connected, state } from '../../live'
+import { useLive } from '../../composables/useLive'
 import type { Panel } from '../../types/studio'
+
+const { live, connected, state } = useLive()
 
 defineProps<{ fp: boolean }>()
 const emit = defineEmits<{

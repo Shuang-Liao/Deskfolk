@@ -1,8 +1,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { OFFICE } from '../constants/studio'
-import { createWorld } from '../engine'
-import { live, screens, task } from '../live'
-import type { Person } from '../people'
+import { createWorld } from '../scene/engine'
+import { useLive } from './useLive'
+import type { Person } from '../types/person'
 import type { DemoTask, Workstation } from '../types/studio'
 
 interface SceneData {
@@ -12,6 +12,7 @@ interface SceneData {
 }
 
 export function useScene(data: SceneData, open: (index: number) => void) {
+  const { live, screens, task } = useLive()
   const canvas = ref<HTMLCanvasElement>()
   const labels: HTMLElement[] = []
   const fp = ref(false)

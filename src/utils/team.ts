@@ -1,8 +1,11 @@
-import { roster, type Person } from '../people'
+import { roster } from '../constants/people'
+import type { Person } from '../types/person'
 import { STAFF_COUNT, places } from '../constants/studio'
 import type { DemoTask, Workstation } from '../types/studio'
-import type { Screen } from '../live'
+import type { Screen } from '../types/live'
 import { demoStatus } from './demo'
+
+export const defaults = (): Person[] => roster.map(([name, role], style) => ({ name, role, style }))
 
 export function isTeam(value: unknown): value is Person[] {
   return (

@@ -1,6 +1,6 @@
 import { computed, reactive, ref, type Ref } from 'vue'
 import { FRONTEND, TESTER, issue, stages } from '../constants/demo'
-import type { Person } from '../people'
+import type { Person } from '../types/person'
 import type { DemoTask, Notify, ShowPanel } from '../types/studio'
 
 export function useDemoTask(team: Ref<Person[]>, show: ShowPanel, toast: Notify) {

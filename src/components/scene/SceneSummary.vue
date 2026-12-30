@@ -3,8 +3,10 @@ import { computed } from 'vue'
 import { UsersRound, ChevronRight, ClipboardList } from 'lucide-vue-next'
 import { issue, stages } from '../../constants/demo'
 import { OFFICE, STAFF_COUNT } from '../../constants/studio'
-import { live, connected, pending, task, screens, state } from '../../live'
+import { useLive } from '../../composables/useLive'
 import type { Panel, Workstation } from '../../types/studio'
+
+const { live, connected, pending, task, screens, state } = useLive()
 
 const props = defineProps<{
   fp: boolean

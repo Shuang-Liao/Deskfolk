@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { defaults, roster, type Person } from '../../people'
+import { defaults } from '../../utils/team'
+import { roster } from '../../constants/people'
+import type { Person } from '../../types/person'
 
 const props = defineProps<{ person: Person; index: number }>()
 const emit = defineEmits<{ save: [person: Person] }>()

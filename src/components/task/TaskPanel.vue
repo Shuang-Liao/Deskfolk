@@ -13,7 +13,7 @@ import {
 import { chartValues, FRONTEND, TESTER } from '../../constants/demo'
 import { MEETING_ROOM, OFFICE, panelTitles } from '../../constants/studio'
 import type { DemoTask } from '../../types/studio'
-import type { Person } from '../../people'
+import type { Person } from '../../types/person'
 
 defineProps<{ panel: 'task' | 'meeting'; team: Person[]; demo: DemoTask }>()
 const feedback = defineModel<string>('feedback', { required: true })

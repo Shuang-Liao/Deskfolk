@@ -1,9 +1,10 @@
 import { ref } from 'vue'
 import { OFFICE, STAFF_COUNT, placePanels } from '../constants/studio'
-import { live, selectSlot } from '../live'
+import { useLive } from './useLive'
 import type { Panel } from '../types/studio'
 
 export function usePanel(onVisibilityChange: (visible: boolean) => void) {
+  const { live, selectSlot } = useLive()
   const panel = ref<Panel | ''>('')
   const selected = ref(0)
 

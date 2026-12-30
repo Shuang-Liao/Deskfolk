@@ -1,6 +1,6 @@
 import { ref } from 'vue'
-import { defaults, type Person } from '../people'
-import { isTeam } from '../utils/team'
+import type { Person } from '../types/person'
+import { defaults, isTeam } from '../utils/team'
 
 const storageKey = 'phm-team'
 

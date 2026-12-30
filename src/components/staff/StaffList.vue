@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { BriefcaseBusiness, MapPin } from 'lucide-vue-next'
 import { OFFICE } from '../../constants/studio'
-import { live, screens, state, task } from '../../live'
-import { roster, type Person } from '../../people'
+import { useLive } from '../../composables/useLive'
+import { roster } from '../../constants/people'
+import type { Person } from '../../types/person'
 import type { Workstation } from '../../types/studio'
+
+const { live, screens, state, task } = useLive()
 
 defineProps<{ team: Person[]; stations: Workstation[] }>()
 const emit = defineEmits<{ open: [index: number]; locate: [index: number] }>()

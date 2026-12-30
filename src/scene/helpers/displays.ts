@@ -1,0 +1,130 @@
+import type * as T from 'three'
+import { roster } from '../../constants/people'
+import { OFFICE } from '../../constants/studio'
+import type { Screen } from '../../types/live'
+import type { Person } from '../../types/person'
+import { stations } from '../layout'
+import { group, box, type Parent } from './geometry'
+import { ink } from './materials'
+import { surface, panel } from './textures'
+
+export function createSigns(shell: Parent) {
+  return stations.map((p) => {
+    const anchor = group(shell, p.x, 3.32, p.z + 0.6)
+    const tex = surface(720, 152, () => {})
+    box(anchor, ink, 0, 0, 0, 2.86, 0.644, 0.058, 0.025).castShadow = false
+    panel(anchor, tex, 0, 0, 0.031, 2.82, 0.6)
+    const back = group(anchor)
+    back.rotation.y = Math.PI
+    panel(back, tex, 0, 0, 0.031, 2.82, 0.6)
+    return tex
+  })
+}
+
+export function updateSigns(
+  signs: T.CanvasTexture[],
+  people: Person[],
+  states: string[],
+  title: string,
+  screens?: Screen[],
+) {
+  signs.forEach((tex, i) => {
+    const v = (tex.image as HTMLCanvasElement).getContext('2d')!
+    v.fillStyle = '#102438'
+    v.fillRect(0, 0, 720, 152)
+    v.fillStyle = states[i] === '工作中' ? '#56f3c3' : '#75bdf9'
+    v.fillRect(14, 14, 9, 124)
+    v.font = 'bold 32px Arial'
+    v.fillText(('0' + (i + 1)).slice(-2), 48, 58)
+    v.fillStyle = '#ffffff'
+    v.font = 'bold 40px Microsoft YaHei'
+    v.fillText(people[i].name + ' · ' + (screens ? roster[i][1] : people[i].role), 114, 60, 553)
+    v.fillStyle =
+      (screens && !screens[i].id) || states[i] === '待命'
+        ? '#afc9dd'
+        : ['失败', '有工具失败', '未确认', '已中断'].includes(states[i])
+          ? '#ffbe77'
+          : '#60e7c7'
+    v.font = 'bold 29px Microsoft YaHei'
+    v.fillText(
+      screens
+        ? [
+            states[i],
+            screens[i].id ? screens[i].time : screens[i].roleKey,
+            screens[i].output.replace(/\s+/g, ' ').replace(/^(.{21}).+$/, '$1…'),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : states[i] === '待命'
+          ? '待命  /  暂无分配任务'
+          : states[i] + '  /  ' + title,
+      47,
+      120,
+      640,
+    )
+    tex.needsUpdate = true
+  })
+}
+
+export function updateDisplays(
+  displays: T.CanvasTexture[],
+  people: Person[],
+  status: string[],
+  task: string,
+  screens?: Screen[],
+) {
+  displays.forEach((t, i) => {
+    const v = (t.image as HTMLCanvasElement).getContext('2d')!
+    v.fillStyle = '#11263c'
+    v.fillRect(0, 0, 600, 324)
+    v.fillStyle = '#66ead4'
+    v.font = 'bold 24px Arial'
+    v.fillText('PHM   /   ' + (i === OFFICE ? 'CEO' : ('0' + (i + 1)).slice(-2)), 28, 43)
+    v.fillStyle = '#ffc076'
+    v.font = 'bold 23px Microsoft YaHei'
+    v.fillText(screens ? 'CODEX' : '模拟演示', 458, 44)
+    v.fillStyle = 'white'
+    v.font = 'bold 38px Microsoft YaHei'
+    v.fillText(
+      i === OFFICE
+        ? '老板办公室'
+        : people[i].name + ' · ' + (screens ? roster[i][1] : people[i].role),
+      28,
+      118,
+      550,
+    )
+    v.font = 'bold 29px Microsoft YaHei'
+    v.fillStyle = '#57e5c6'
+    if (screens) {
+      const s = screens[i]
+      v.fillText([s.status, s.kind, s.time].filter(Boolean).join(' · '), 28, 176, 545)
+      const str = (s.output || s.title || [s.roleKey, s.emptyHint].filter(Boolean).join(' · '))
+        .replace(/\s+/g, ' ')
+        .trim()
+      v.fillStyle = '#dcf0ff'
+      v.font = '25px Microsoft YaHei'
+      let row = '',
+        rows: string[] = []
+      for (const c of str.slice(-180)) {
+        if (v.measureText(row + c).width > 536) {
+          rows.push(row)
+          row = ''
+        }
+        row += c
+      }
+      if (row) rows.push(row)
+      rows.slice(-3).forEach((line, n) => v.fillText(line, 28, 219 + n * 36, 542))
+      t.needsUpdate = true
+      return
+    }
+    v.fillText(status[i] || '任务中心', 28, 179)
+    v.fillStyle = '#cbe4fc'
+    v.font = 'bold 30px Microsoft YaHei'
+    v.fillText(status[i] === '待命' ? '等待分配任务' : task, 28, 235, 540)
+    for (let j = 0; j < 18; j++) {
+      v.fillStyle = ['#50d7c8', '#6391b6', '#f7b262'][j % 3]
+      v.fillRect(29 + 30 * j, 292, 22, -8 - ((j * 17 + i) % 27))
+    }
+    t.needsUpdate = true
+  })
+}

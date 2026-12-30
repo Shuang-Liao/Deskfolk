@@ -8,7 +8,8 @@ import {
   SquarePen,
   UsersRound,
 } from 'lucide-vue-next'
-import { roster, type Person } from '../../people'
+import { roster } from '../../constants/people'
+import type { Person } from '../../types/person'
 import type { DemoTask, Panel } from '../../types/studio'
 
 defineProps<{ person: Person; selected: number; status: string; demo: DemoTask }>()

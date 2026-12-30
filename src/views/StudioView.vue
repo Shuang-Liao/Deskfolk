@@ -17,9 +17,11 @@ import { useStudioMode } from '../composables/useStudioMode'
 import { useDemoTask } from '../composables/useDemoTask'
 import { useToast } from '../composables/useToast'
 import { MEETING_ROOM } from '../constants/studio'
-import { live, screens } from '../live'
-import type { Person } from '../people'
+import { useLive } from '../composables/useLive'
+import type { Person } from '../types/person'
 import { getStations } from '../utils/team'
+
+const { live, screens } = useLive()
 
 const scene = useTemplateRef<InstanceType<typeof StudioScene>>('scene')
 const { message, toast } = useToast()

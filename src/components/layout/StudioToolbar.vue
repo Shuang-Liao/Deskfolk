@@ -9,9 +9,11 @@ import {
   Presentation,
   UsersRound,
 } from 'lucide-vue-next'
-import { live } from '../../live'
+import { useLive } from '../../composables/useLive'
 import { MEETING_ROOM } from '../../constants/studio'
 import type { Panel } from '../../types/studio'
+
+const { live } = useLive()
 
 defineProps<{ fp: boolean; locked: boolean; phase: number; meeting: boolean }>()
 const emit = defineEmits<{
