@@ -27,12 +27,20 @@ function identity(thread) {
   const name = role || pathName || ''
   return {
     slot: names.indexOf(name.startsWith('deskfolk-') ? name : 'deskfolk-' + name),
-    agent: [thread.agentNickname || spawn?.agent_nickname, role, agentPath].filter(Boolean).join(' · '),
+    agent: [thread.agentNickname || spawn?.agent_nickname, role, agentPath]
+      .filter(Boolean)
+      .join(' · '),
+
   }
 }
 const same = (a, b) => !!a && !!b && path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
 const cut = (s, n = 200) => String(s ?? '').slice(0, n)
-const statuses = { inProgress: '工作中', completed: '已完成', interrupted: '已中断', failed: '失败' }
+const statuses = {
+  inProgress: '工作中',
+  completed: '已完成',
+  interrupted: '已中断',
+  failed: '失败',
+}
 const failed = (item) =>
   ['failed', 'declined'].includes(item.status) ||
   item.success === false ||
@@ -127,8 +135,15 @@ function action(item) {
     case 'collabAgentToolCall':
       return '团队协作 · ' + item.tool
     case 'subAgentActivity': {
-      const activity = { started: '启动', interacted: '交互', interrupted: '中断', completed: '结束' }
-      return '子任务' + (activity[item.kind] || '更新') + ' · ' + (item.agentPath || item.agentThreadId)
+      const activity = {
+        started: '启动',
+        interacted: '交互',
+        interrupted: '中断',
+        completed: '结束',
+      }
+      return (
+        '子任务' + (activity[item.kind] || '更新') + ' · ' + (item.agentPath || item.agentThreadId)
+      )
     }
     case 'webSearch':
       return '正在检索'
@@ -139,26 +154,16 @@ function action(item) {
   }
 }
 class Studio {
-  constructor({ dataDir, candidates, publish, approve, watchId }) {
+  constructor({ sessions, candidates, publish, approve, watchId }) {
     this.watchId = watchId
-    this.file = path.join(dataDir, 'codex-studio.json')
+    this.sessions = sessions
     this.publish = publish
     this.approve = approve
-    this.known = {}
     this.available = new Map()
-    let saved
-    try {
-      saved = JSON.parse(fs.readFileSync(this.file, 'utf8'))
-      this.known = saved.threads || {}
-    } catch {}
-    const dir = [saved?.dir, ...candidates].map(project).find(Boolean) || ''
-    // Upgrade 0.2.0 only from this user's own Deskfolk history. Explicit removal stays empty.
-    if (same(dir, saved?.dir)) {
-      const previous = Object.keys(this.known)
-        .reverse()
-        .find((id) => same(this.known[id]?.dir, dir))
-      this.lastId = saved.watchId === undefined ? previous : saved.watchId
-    }
+    const saved = sessions.load()
+    const dir = [saved.dir, ...candidates].map(project).find(Boolean) || ''
+    this.lastId = same(dir, saved.dir) ? saved.watchId : null
+
     this.state = {
       dir,
       roles: dir ? roles(dir) : [],
@@ -169,14 +174,10 @@ class Studio {
       error: '',
     }
   }
-  save() {
-    const threads = Object.fromEntries(Object.entries(this.known).slice(-200))
-    this.lastId = this.state.task?.id || null
-    fs.writeFileSync(
-      this.file,
-      JSON.stringify({ dir: this.state.dir, threads, watchId: this.lastId }),
-      'utf8',
-    )
+  save(created) {
+    const watchId = this.state.task?.id ?? null
+    this.sessions.save(this.state.dir, watchId, created)
+    this.lastId = watchId
   }
   push() {
     if (!this.pending)
@@ -229,7 +230,8 @@ class Studio {
     const auth = await this.call('account/read', {})
     if (!auth.account && auth.requiresOpenaiAuth !== false)
       fail('请先在本机 Codex 登录，再点击重新连接。')
-    this.state.account = auth.account?.type === 'chatgpt' ? 'ChatGPT' : auth.account?.type || '本地配置'
+    this.state.account =
+      auth.account?.type === 'chatgpt' ? 'ChatGPT' : auth.account?.type || '本地配置'
     this.state.connection = '已连接'
     this.push()
   }
@@ -320,7 +322,7 @@ class Studio {
         id: s.id,
         title: cut(s.name || s.preview || s.id, 75),
         updated: s.updatedAt,
-        owned: this.known[s.id]?.dir === dir,
+        owned: this.sessions.find(s.id)?.dir === dir,
       })
     }
   }
@@ -401,9 +403,8 @@ class Studio {
     this.detach()
     const t = (this.state.task = this.fresh(r.thread.id, slot, text, writable, true))
     t.model = r.model
-    this.known[t.id] = { slot, dir: this.state.dir, writable }
     try {
-      this.save()
+      this.save({ slot, writable })
     } catch (e) {
       t.status = '失败'
       throw e
@@ -461,7 +462,9 @@ class Studio {
         for (const item of turn.items) {
           const text = message(item)
           const at =
-            item.completedAtMs || item.startedAtMs || (turn.completedAt || turn.startedAt || 0) * 1000
+            item.completedAtMs ||
+            item.startedAtMs ||
+            (turn.completedAt || turn.startedAt || 0) * 1000
           if (text) this.line(t, item.type === 'userMessage' ? '我' : 'Codex', text, item.id, at)
           else this.line(t, failed(item) ? '失败' : '操作', action(item), item.id, at)
         }
@@ -551,7 +554,9 @@ class Studio {
           for (const item of turn.items) {
             if (turn !== latest && item.type !== 'agentMessage') continue
             const at =
-              item.completedAtMs || item.startedAtMs || (turn.completedAt || turn.startedAt || 0) * 1000
+              item.completedAtMs ||
+              item.startedAtMs ||
+              (turn.completedAt || turn.startedAt || 0) * 1000
             const msg = message(item)
             this.line(
               stream,
@@ -587,7 +592,7 @@ class Studio {
     const { thread } = await this.call('thread/read', { threadId: id, includeTurns: false })
     if (!same(thread.cwd, listed.cwd)) fail('会话目录已经改变')
     clearInterval(this.poll)
-    const meta = this.known[id]
+    const meta = this.sessions.find(id)
     const owned = meta?.dir === this.state.dir && same(thread.cwd, this.state.dir)
     const i = identity(thread).slot
     const t = (this.state.task = this.fresh(
@@ -708,7 +713,8 @@ class Studio {
     else if (m === 'turn/completed') {
       t.status = observed(p.turn, t.hadFailure)
       if (p.turn.error) this.line(t, '错误', p.turn.error.message)
-      for (const c of Object.values(t.child || {})) if (c.status === '工作中') c.status = '状态待核实'
+      for (const c of Object.values(t.child || {}))
+        if (c.status === '工作中') c.status = '状态待核实'
     } else if (m === 'error') this.line(t, '错误', p.error?.message)
     else if (m !== 'turn/started') return
     this.push()

@@ -1,0 +1,43 @@
+const { ipcMain, dialog } = require('electron')
+const { pathToFileURL } = require('node:url')
+
+function registerIpc(win, home, studio, storage) {
+  const channels = []
+  function handle(channel, handler) {
+    channels.push(channel)
+    ipcMain.handle(channel, (event, ...args) => {
+      if (
+        event.sender !== win.webContents ||
+        event.senderFrame !== win.webContents.mainFrame ||
+        event.senderFrame?.url !== pathToFileURL(home).href
+      )
+        throw Error('来源无效')
+      return handler(...args)
+    })
+  }
+  handle('deskfolk:storage:load', storage.load)
+  handle('deskfolk:storage:saveTown', storage.saveTown)
+  handle('deskfolk:storage:initialize', storage.initialize)
+  handle('deskfolk:storage:updateEmployee', storage.updateEmployee)
+  handle('deskfolk:storage:setPreference', storage.setPreference)
+  handle('deskfolk:codex', async (op, args) => {
+    try {
+      if (op === 'choose') {
+        const pick = await dialog.showOpenDialog(win, {
+          title: '选择包含 AGENTS.md 的项目目录',
+          properties: ['openDirectory'],
+        })
+        if (!pick.canceled && !studio.lock) await studio.choose(pick.filePaths[0])
+        return studio.state
+      }
+      return await studio.dispatch(op, args)
+    } catch (e) {
+      return { ...studio.state, error: e.message }
+    }
+  })
+
+  return () => {
+    for (const channel of channels) ipcMain.removeHandler(channel)
+  }
+}
+module.exports = { registerIpc }

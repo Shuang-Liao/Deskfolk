@@ -1,3 +1,4 @@
+import { usePreferences } from './useStorage'
 import { onBeforeUnmount, onMounted } from 'vue'
 import { hasCodexBridge } from '../services/codex'
 import { useLive } from './useLive'
@@ -5,6 +6,8 @@ import type { Notify, ShowPanel } from '../types/studio'
 
 export function useStudioMode(endMeeting: () => void, show: ShowPanel, toast: Notify) {
   const { live, pending, busy, initLive } = useLive()
+  const { preferences, savePreference } = usePreferences(toast)
+  live.value = hasCodexBridge() && preferences.live === true
   let stopLive: (() => void) | undefined
   function changeMode() {
     if (busy.value || pending.value) {
@@ -17,7 +20,7 @@ export function useStudioMode(endMeeting: () => void, show: ShowPanel, toast: No
     }
     endMeeting()
     live.value = !live.value
-    localStorage.setItem('studio-live', live.value ? '1' : '0')
+    savePreference('live', live.value)
     if (live.value && !stopLive) stopLive = initLive()
     show()
   }

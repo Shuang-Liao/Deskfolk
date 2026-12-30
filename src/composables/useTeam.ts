@@ -1,35 +1,27 @@
 import { ref } from 'vue'
 import type { Person } from '../types/person'
-import { defaults, isTeam } from '../utils/team'
-
-const storageKey = 'deskfolk-team'
-
-function loadTeam(): Person[] {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-    if (isTeam(data)) return data
-  } catch {
-    // Storage may be disabled or contain an older format.
-  }
-  return defaults()
-}
+import { useStorage } from './useStorage'
 
 export function useTeam() {
-  const team = ref(loadTeam())
+  const { employees, adapter } = useStorage()
+  const team = ref<Person[]>(employees.map(({ name, role, style }) => ({ name, role, style })))
+  const saving = ref(false)
 
-  function saveMember(index: number, draft: Person) {
-    const name = draft.name.trim()
-    const role = draft.role.trim()
-    if (!name || !role) return
-    const styleChanged = team.value[index].style !== draft.style
-    team.value[index] = { ...draft, name, role }
+  async function saveMember(index: number, draft: Person) {
+    const person = { name: draft.name.trim(), role: draft.role.trim(), style: draft.style }
+    if (saving.value || !person.name || !person.role) return
+    const styleChanged = team.value[index].style !== person.style
+    team.value[index] = person
+    saving.value = true
     try {
-      localStorage.setItem(storageKey, JSON.stringify(team.value))
+      await adapter.updateEmployee(employees[index].id, person)
       return { styleChanged, persisted: true }
     } catch {
       return { styleChanged, persisted: false }
+    } finally {
+      saving.value = false
     }
   }
 
-  return { team, saveMember }
+  return { team, saving, saveMember }
 }

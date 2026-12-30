@@ -1,11 +1,19 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { Studio } = require('../codex/studio.cjs')
+const { Studio } = require('../electron/codex/studio.cjs')
 const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 const os = require('node:os')
 function launch() {
-  const s = new Studio({ dataDir: path.join(os.tmpdir(), randomUUID()), candidates: [], publish() {} })
+  const db = new (require('node:sqlite').DatabaseSync)(':memory:')
+  require('../electron/database/migrate.cjs').migrate(db)
+  const sessions = require('../electron/repositories/session.cjs').sessionRepository(db)
+  const s = new Studio({ sessions, candidates: [], publish() {} })
+  const stop = s.stop.bind(s)
+  s.stop = () => {
+    stop()
+    db.close()
+  }
   s.state.task = s.fresh(randomUUID(), 12, 'test', false, true)
   return s
 }
@@ -146,7 +154,12 @@ test('supervisor discovers a child by metadata even without thread/started and k
   assert.equal(t.child[id].feed[0].text, '已读')
   assert.equal(t.child[id].status, '未确认')
   s.event('turn/started', { threadId: id, turn: { id: 'next' } })
-  s.event('item/agentMessage/delta', { threadId: id, turnId: 'next', itemId: 'new', delta: '实际进展' })
+  s.event('item/agentMessage/delta', {
+    threadId: id,
+    turnId: 'next',
+    itemId: 'new',
+    delta: '实际进展',
+  })
   await s.childHistory(t)
   assert.equal(t.child[id].feed.at(-1).text, '实际进展')
   s.stop()
@@ -154,13 +167,10 @@ test('supervisor discovers a child by metadata even without thread/started and k
 test('reconnect restores previous selection; explicit removal keeps it empty', async () => {
   const s = launch(),
     t = s.state.task
-  const fs = require('node:fs')
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-selection-'))
-  s.file = path.join(dir, 'codex-studio.json')
   try {
     t.status = '已完成'
     s.save()
-    assert.equal(JSON.parse(fs.readFileSync(s.file, 'utf8')).watchId, t.id)
+    assert.equal(s.sessions.load().watchId, t.id)
     s.connect = async () => s.detach()
     const opens = []
     s.watchThread = async (id) => {
@@ -171,11 +181,9 @@ test('reconnect restores previous selection; explicit removal keeps it empty', a
     await s.dispatch('leave', { id: t.id })
     await s.dispatch('connect')
     assert.deepEqual(opens, [t.id])
-    assert.equal(JSON.parse(fs.readFileSync(s.file, 'utf8')).watchId, null)
+    assert.equal(s.sessions.load().watchId, null)
   } finally {
     s.stop()
-    if (fs.existsSync(s.file)) fs.unlinkSync(s.file)
-    fs.rmdirSync(dir)
   }
 })
 
@@ -248,7 +256,7 @@ test('write dispatch stops on a failed fixed sandbox probe without requesting ap
 })
 
 test('a read-only probe stays read-only and cannot be used as proof of writes', async () => {
-  const { checkSandbox } = require('../codex/terminal.cjs')
+  const { checkSandbox } = require('../electron/codex/terminal.cjs')
   const rpc = {
     request: async (method, p) => {
       if (method === 'config/read') return { config: { windows: { sandbox: 'elevated' } } }
@@ -262,7 +270,7 @@ test('a read-only probe stays read-only and cannot be used as proof of writes', 
   await assert.rejects(checkSandbox(rpc, process.cwd(), true), /MXC/)
 })
 test('wrong readback or wrong root cannot pass a writable probe', async () => {
-  const { checkSandbox } = require('../codex/terminal.cjs')
+  const { checkSandbox } = require('../electron/codex/terminal.cjs')
   for (const wrongRoot of [false, true]) {
     const rpc = {
       request: async (m, p) => {
@@ -281,7 +289,7 @@ test('wrong readback or wrong root cannot pass a writable probe', async () => {
 })
 
 test('public workspace resolves 12 read-only profiles without a private checkout', () => {
-  const { project, roles } = require('../codex/studio.cjs')
+  const { project, roles } = require('../electron/codex/studio.cjs')
   const root = project(path.resolve(__dirname, '../examples/workspace'))
   assert.ok(root)
   assert.equal(project(path.dirname(root)), '')

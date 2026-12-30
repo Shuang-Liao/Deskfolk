@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Hand, Coffee, Heart, MessagesSquare, Sparkles } from 'lucide-vue-next'
-import { town, level, title } from '../../composables/town'
+import { town, level, title, saveError } from '../../composables/town'
 import type { Gesture } from '../../types/studio'
 
 const props = defineProps<{ index: number; name: string; progress: string }>()
@@ -26,19 +26,10 @@ const greetings = [
   '今天轮到你来巡检我的工位啦？',
   '嗨，你上次提的好点子，记下来了吗？',
 ]
-const key = 'studio-bond-v1-' + props.index
-const score = ref(0)
+const bond = town.people[props.index].bond
+const score = computed(() => bond.score)
 const today = () => new Date().toDateString()
-let day = today()
-const done = ref<string[]>([])
-const saved = ref(true)
-try {
-  const data = JSON.parse(localStorage.getItem(key) || 'null')
-  if (Number.isSafeInteger(data?.score) && data.score >= 0) score.value = data.score
-  if (data?.day === day && Array.isArray(data.done)) done.value = data.done
-} catch {
-  saved.value = false
-}
+const done = computed(() => bond.day === today() ? bond.done : [])
 const action = ref<Gesture>()
 const gained = ref(false)
 const turn = ref(0)
@@ -60,23 +51,17 @@ const line = computed(() => {
   }
 })
 function interact(next: Gesture) {
-  if (day !== today()) {
-    day = today()
-    done.value = []
+  if (bond.day !== today()) {
+    bond.day = today()
+    bond.done = []
   }
   action.value = next
   turn.value++
   gained.value = !done.value.includes(next)
   if (gained.value) {
-    score.value++
+    bond.score++
     town.people[props.index].xp += 5
-    done.value.push(next)
-    try {
-      localStorage.setItem(key, JSON.stringify({ score: score.value, day, done: done.value }))
-      saved.value = true
-    } catch {
-      saved.value = false
-    }
+    bond.done.push(next)
   }
   emit('react', next)
 }
@@ -104,9 +89,9 @@ onBeforeUnmount(() => emit('react', null))
       </button>
     </div>
     <small>{{
-      saved
+      !saveError
         ? '今日互动 ' + done.length + '/4 · 每项每天首次互动加 1 点默契'
-        : '默契暂时仅在本次面板中有效'
+        : '默契暂时仅在本次运行中有效'
     }}</small>
   </section>
 </template>

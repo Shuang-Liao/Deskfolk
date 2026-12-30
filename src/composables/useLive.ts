@@ -5,7 +5,7 @@ import type { LiveState } from '../types/live'
 import { buildScreens } from '../utils/live'
 
 // All panels share one desktop session. Only useStudioMode owns its subscription.
-const live = ref(hasCodexBridge() && localStorage.getItem('studio-live') === '1')
+const live = ref(false)
 const state = shallowRef<LiveState>({
   dir: '',
   connection: '未连接',

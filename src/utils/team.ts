@@ -7,18 +7,24 @@ import { demoStatus } from './demo'
 
 export const defaults = (): Person[] => roster.map(([name, role], style) => ({ name, role, style }))
 
-export function isTeam(value: unknown): value is Person[] {
+export function isPerson(value: unknown): value is Person {
+  if (!value || typeof value !== 'object') return false
+  const person = value as Partial<Person>
   return (
-    Array.isArray(value) &&
-    value.length === STAFF_COUNT &&
-    value.every(
-      (person) =>
-        Number.isInteger(person?.style) &&
-        roster[person.style] &&
-        typeof person.name === 'string' &&
-        typeof person.role === 'string',
-    )
+    typeof person.style === 'number' &&
+    Number.isInteger(person.style) &&
+    !!roster[person.style] &&
+    typeof person.name === 'string' &&
+    !!person.name.trim() &&
+    person.name.length <= 6 &&
+    typeof person.role === 'string' &&
+    !!person.role.trim() &&
+    person.role.length <= 10
   )
+}
+
+export function isTeam(value: unknown): value is Person[] {
+  return Array.isArray(value) && value.length === STAFF_COUNT && value.every(isPerson)
 }
 
 export function getStations(team: Person[], demo: DemoTask, screens?: Screen[]): Workstation[] {

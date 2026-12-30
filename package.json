@@ -2,7 +2,7 @@
   "name": "deskfolk",
   "version": "0.3.0",
   "description": "Deskfolk 工位小镇 · 3D 体验版",
-  "main": "main.cjs",
+  "main": "electron/main.cjs",
   "scripts": {
     "test": "node tests/smoke.mjs",
     "dev": "vite",
@@ -10,7 +10,8 @@
     "start": "electron .",
     "package": "npm run build && node package.mjs",
     "test:bridge": "node --test tests/bridge.test.cjs",
-    "test:town": "node tests/town.mjs && node tests/interactions.mjs"
+    "test:town": "node tests/town.mjs && node tests/interactions.mjs",
+    "test:storage": "node --test tests/storage.test.cjs tests/storage-browser.test.mjs tests/storage-electron.test.mjs"
   },
   "keywords": [
     "3d-office",

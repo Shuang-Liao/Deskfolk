@@ -1,3 +1,5 @@
+import type { StorageAdapter } from './storage'
+
 type Entry = { kind: string; id: string; text: string; at: number }
 export interface Stream {
   agent?: string
@@ -42,6 +44,7 @@ export interface Screen {
 }
 
 export interface CodexBridge {
+  storage: StorageAdapter
   run: (op: string, args: unknown) => Promise<LiveState>
   listen: (publish: (state: LiveState) => void) => () => void
 }
