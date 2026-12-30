@@ -58,4 +58,4 @@ The task panel lists recent sessions for the current account and selected direct
 | `npm.cmd test` | After building, run Electron interaction tests with a temporary user profile. |
 | `npm.cmd run package` | After installing the tools dependencies, build the Windows x64 app and ZIP archive under `release/`. |
 
-[Three.js](src/engine.ts) renders the office and its characters. The [Vue interface](src/App.vue) communicates with the [local Codex bridge](codex/studio.cjs) through the [Electron main process](main.cjs). This repository includes the source code and sample configuration. Third-party dependencies retain their own licenses.
+[Three.js](src/scene/engine.ts) renders the office and its characters. The [Vue interface](src/views/StudioView.vue) communicates with the [local Codex bridge](codex/studio.cjs) through the [Electron main process](main.cjs). This repository includes the source code and sample configuration. Third-party dependencies retain their own licenses.

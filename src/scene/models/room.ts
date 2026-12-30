@@ -1,44 +1,20 @@
 import * as T from 'three'
-import type { Screen } from './live'
-import {
-  ball,
-  box,
-  rod,
-  cyl,
-  group,
-  batch,
-  shadow,
-  sign,
-  chair,
-  mug,
-  plant,
-  ink,
-  white,
-  wood,
-  leg,
-  mint,
-  brass,
-  surface,
-  panel,
-  type Parent,
-} from './art'
-import { roster, type Person } from './people'
-export const stations = roster.map((_, i) => ({
-  x: ((i % 4) - 1.5) * 4,
-  z: (Math.floor(i / 4) - 1) * 4 - 0.16,
-}))
-export const boss = { x: -10.65, z: -4.48 }
-export const meeting = { x: 10.53, z: -4 }
-export const coffee = { x: 11.4, z: 3.3 }
-export const points = [...stations, boss, meeting, coffee]
+import { boss, meeting, type Obstacle } from '../layout'
+import { box, cyl, group, batch } from '../helpers/geometry'
+import { ink, white, wood, leg, mint, brass } from '../helpers/materials'
+import { surface, panel, sign } from '../helpers/textures'
+import { chair, plant, mug } from './furniture'
+import { createDesks } from './desks'
+
 const frame = '#245065',
   wall = '#144f59',
   rim = '#23364a',
   walnut = '#a35f3d'
-const rng = (seed: number) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+const rng = (seed: number) => () =>
+  (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 const rnd = rng(447)
 export function office(scene: T.Scene) {
-  const blocks: number[][] = []
+  const blocks: Obstacle[] = []
   const obstacle = (x: number, z: number, w: number, d: number) =>
     blocks.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2])
   const base = group(scene)
@@ -106,7 +82,8 @@ export function office(scene: T.Scene) {
   box(base, rim, 0, 4.97, -6.88, 26.18, 0.22, 0.44, 0.08)
   box(base, wall, 0, 2.54, -6.69, 6.03, 4.99, 0.34, 0.08)
   for (const i of [-1, 1]) {
-    for (let j = 0; j < 6; j++) box(base, wood, i * (2.99 + 0.148 * j), 2.54, -6.49, 0.081, 4.97, 0.25)
+    for (let j = 0; j < 6; j++)
+      box(base, wood, i * (2.99 + 0.148 * j), 2.54, -6.49, 0.081, 4.97, 0.25)
     box(base, wall, i * 12.95, 1.91, -3.48, 0.16, 3.82, 7)
     box(base, frame, i * 12.95, 0.43, 3.5, 0.16, 0.86, 7)
     box(base, wood, i * 12.95, 0.902, 3.5, 0.26, 0.1, 7.08)
@@ -246,145 +223,29 @@ export function office(scene: T.Scene) {
     obstacle(x, 6.11, 0.89, 0.89)
   }
   batch(base)
-  const displays: T.CanvasTexture[] = []
-  for (let i = 0; i <= 12; i++) {
-    const { x, z } = points[i],
-      desk = group(scene, x, 0, z)
-    if (i !== 12) {
-      const tone = ['#377e89', '#53699b', '#bd6951', '#258886'][i % 4]
-      rugDesk(desk, tone)
-      chair(desk, 0, -0.62, tone)
-      for (const side of [-1, 1]) {
-        box(desk, ink, side * 1.307, 0.61, 0.61, 0.112, 1.11, 0.847, 0.04)
-        box(desk, leg, side * 1.307, 0.119, 0.61, 0.28, 0.105, 1.062, 0.044)
-      }
-      box(desk, ink, 0, 1.038, 0.618, 3.01, 0.121, 1.15, 0.044)
-      box(desk, wood, 0, 1.117, 0.618, 3.19, 0.138, 1.25, 0.065)
-      box(desk, '#475269', 0.91, 0.588, 0.59, 0.59, 0.861, 0.877, 0.074)
-      for (let n = 0; n < 3; n++) {
-        box(desk, '#63718c', 0.91, 0.339 + 0.265 * n, 1.036, 0.53, 0.232, 0.05, 0.022)
-        box(desk, ink, 0.91, 0.38 + 0.265 * n, 1.071, 0.18, 0.038, 0.025)
-      }
-      shadow(desk, 0, 0.55, 3.74, 2.04, 0.068)
-      obstacle(x, z, 3.16, 2.45)
-    }
-    const top = i === 12 ? 1.24 : 1.19
-    const work = group(desk, 0, top, i === 12 ? -0.24 : 0)
-    box(work, ink, -0.1, 0.014, 0.526, 1.79, 0.026, 0.919, 0.011)
-    box(work, '#92a4ad', -0.04, 0.057, 0.216, 0.896, 0.057, 0.281, 0.027)
-    for (let n = 0; n < 10; n++)
-      for (let k = 0; k < 3; k++)
-        box(work, white, n * 0.085 - 0.422, 0.094, 0.132 + k * 0.08, 0.074, 0.038, 0.061)
-    ball(work, white, 0.621, 0.071, 0.24, 0.098, 0.069, 0.146)
-    const mon = group(work, -0.381, 0, 0.874)
-    mon.rotation.y = -0.18
-    box(mon, leg, 0, 0.05, 0, 0.55, 0.075, 0.35, 0.03)
-    box(mon, ink, 0, 0.364, 0, 0.115, 0.645, 0.09)
-    box(mon, '#1a2b40', 0, 0.69, 0, 1.57, 0.923, 0.104, 0.049)
-    box(mon, '#33455a', 0, 0.652, 0.071, 0.455, 0.425, 0.072, 0.034)
-    for (let k = -1; k <= 1; k++)
-      box(
-        mon,
-        k === 0 ? '#a2efde' : mint,
-        0.072 * k,
-        0.662,
-        0.109,
-        0.048,
-        k === 0 ? 0.216 : 0.137,
-        0.015,
-      ).rotation.z = -0.34
-    const tex = surface(600, 324, () => {})
-    displays.push(tex)
-    const display = group(mon, 0, 0.69, -0.055)
-    display.rotation.y = Math.PI
-    panel(display, tex, 0, 0, 0, 1.478, 0.832)
-    mug(work, 0.919, 0, 0.443, i % 2 ? white : '#ff7647')
-    if (i % 3 === 1) plant(work, 1.257, 0, 0.86, 0.383)
-    else {
-      const lamp = group(work, 1.246, 0, 0.936)
-      cyl(lamp, leg, 0, 0.038, 0, 0.166, 0.072)
-      rod(lamp, leg, [0, 0, 0], [0.077, 0.425, 0], 0.03)
-      rod(lamp, leg, [0.077, 0.425, 0], [-0.238, 0.71, 0], 0.028)
-      const cap = group(lamp, -0.239, 0.69, 0)
-      cap.rotation.z = -0.52
-      cyl(cap, i % 2 ? mint : brass, 0, -0.09, 0, 0.085, 0.237, 0.18)
-      cyl(cap, white, 0, -0.21, 0, 0.152, 0.014)
-    }
-    if (i !== 12) {
-      for (let k = 0; k < 2; k++)
-        box(
-          work,
-          k ? white : '#da594c',
-          -1.23,
-          0.044 + k * 0.066,
-          0.368,
-          0.451,
-          0.055,
-          0.344,
-        ).rotation.y = 0.11 * k
-      box(work, ink, 0.99, 0.758, 1.04, 0.633, 0.31, 0.07, 0.033)
-      sign(work, String(i + 1).padStart(2, '0'), 0.99, 0.762, 1.081, 0.93, 0.286, '#ffdfa1')
-      box(work, leg, 0.99, 0.318, 1.045, 0.044, 0.66, 0.043)
-    }
-    batch(desk)
-  }
-  function refresh(people: Person[], status: string[], task: string, screens?: Screen[]) {
-    displays.forEach((t, i) => {
-      const v = (t.image as HTMLCanvasElement).getContext('2d')!
-      v.fillStyle = '#11263c'
-      v.fillRect(0, 0, 600, 324)
-      v.fillStyle = '#66ead4'
-      v.font = 'bold 24px Arial'
-      v.fillText('PHM   /   ' + (i === 12 ? 'CEO' : ('0' + (i + 1)).slice(-2)), 28, 43)
-      v.fillStyle = '#ffc076'
-      v.font = 'bold 23px Microsoft YaHei'
-      v.fillText(screens ? 'CODEX' : '模拟演示', 458, 44)
-      v.fillStyle = 'white'
-      v.font = 'bold 38px Microsoft YaHei'
-      v.fillText(
-        i === 12 ? '老板办公室' : people[i].name + ' · ' + (screens ? roster[i][1] : people[i].role),
-        28,
-        118,
-        550,
-      )
-      v.font = 'bold 29px Microsoft YaHei'
-      v.fillStyle = '#57e5c6'
-      if (screens) {
-        const s = screens[i]
-        v.fillText([s.status, s.kind, s.time].filter(Boolean).join(' · '), 28, 176, 545)
-        const str = (s.output || s.title || [s.roleKey, s.emptyHint].filter(Boolean).join(' · '))
-          .replace(/\s+/g, ' ')
-          .trim()
-        v.fillStyle = '#dcf0ff'
-        v.font = '25px Microsoft YaHei'
-        let row = '',
-          rows: string[] = []
-        for (const c of str.slice(-180)) {
-          if (v.measureText(row + c).width > 536) {
-            rows.push(row)
-            row = ''
-          }
-          row += c
-        }
-        if (row) rows.push(row)
-        rows.slice(-3).forEach((line, n) => v.fillText(line, 28, 219 + n * 36, 542))
-        t.needsUpdate = true
-        return
-      }
-      v.fillText(status[i] || '任务中心', 28, 179)
-      v.fillStyle = '#cbe4fc'
-      v.font = 'bold 30px Microsoft YaHei'
-      v.fillText(status[i] === '待命' ? '等待分配任务' : task, 28, 235, 540)
-      for (let j = 0; j < 18; j++) {
-        v.fillStyle = ['#50d7c8', '#6391b6', '#f7b262'][j % 3]
-        v.fillRect(29 + 30 * j, 292, 22, -8 - ((j * 17 + i) % 27))
-      }
-      t.needsUpdate = true
-    })
-  }
-  return { blocks, refresh }
+  const displays = createDesks(scene, obstacle)
+  const shell = createShell(scene)
+  return { blocks, displays, shell }
 }
-function rugDesk(desk: Parent, tone: string) {
-  box(desk, tone, 0, 0.028, 0.005, 3.43, 0.046, 2.84, 0.022)
-  for (const k of [-1, 1]) box(desk, '#c5d7c9', 0, 0.053, 1.315 * k, 3.204, 0.003, 0.016)
+
+function createShell(scene: T.Scene) {
+  const shell = group(scene)
+  box(shell, '#cfe3df', 0, 5.13, 0, 26, 0.14, 14)
+  for (const s of [-1, 1]) {
+    box(shell, '#d3e1df', s * 13.12, 2.54, 0, 0.14, 5.08, 14)
+    for (let j = -5; j <= 5; j++) box(shell, ink, s * 6.2, 5.04, j * 1.26, 12.45, 0.056, 0.04)
+    for (const z of [-4, 0, 4])
+      box(shell, new T.MeshBasicMaterial({ color: '#fff8df' }), s * 5.47, 4.95, z, 6, 0.105, 0.37)
+  }
+  box(shell, '#164756', 0, 2.5, 7.087, 26, 5, 0.16)
+  for (let i = -17; i <= 17; i++) box(shell, wood, i * 0.73, 2.5, 6.96, 0.08, 5, 0.09)
+  const front = group(shell, 0, 2.7, 6.86)
+  front.rotation.y = Math.PI
+  box(front, ink, 0, 0, 0, 7.7, 2.56, 0.12)
+  sign(front, 'PHM  AI  STUDIO', 0, 0.3, 0.073, 6.4, 1.16)
+  sign(front, '研发工作室   /   模拟演示', 0, -0.53, 0.071, 4, 0.62, '#5fffd1')
+  batch(shell)
+  shell.visible = false
+  shell.traverse((o) => (o.castShadow = false))
+  return shell
 }

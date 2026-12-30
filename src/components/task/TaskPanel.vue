@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import {
+  ArrowRight,
+  CheckCheck,
+  Flag,
+  Footprints,
+  MapPin,
+  Play,
+  RotateCcw,
+  Undo2,
+  UsersRound,
+} from 'lucide-vue-next'
+import { chartValues, FRONTEND, TESTER } from '../../constants/demo'
+import { MEETING_ROOM, OFFICE, panelTitles } from '../../constants/studio'
+import type { DemoTask } from '../../types/studio'
+import type { Person } from '../../types/person'
+
+defineProps<{ panel: 'task' | 'meeting'; team: Person[]; demo: DemoTask }>()
+const feedback = defineModel<string>('feedback', { required: true })
+const emit = defineEmits<{
+  toggleMeeting: []
+  locate: [index: number]
+  showMeeting: []
+  back: []
+  advance: []
+}>()
+</script>
+
+<template>
+  <div class="card">
+    <small
+      ><Flag />{{ panel === 'meeting' ? '会议议题' : '模拟任务  /  PHM-001'
+      }}<em>{{ demo.stage.label }}</em></small
+    >
+    <h3>{{ demo.title }}</h3>
+    <p>{{ demo.stage.description }}</p>
+    <div class="steps"><i v-for="n in 4" :key="n" :class="{ done: n <= demo.phase }" /></div>
+    <div v-if="demo.phase >= 2" class="chart">
+      <div v-for="(h, i) in chartValues" :key="i">
+        <span :style="{ height: h + '%' }" />{{ i + 1 }}
+      </div>
+    </div>
+    <p v-if="demo.phase >= 2">十项同屏 · 模拟数据</p>
+  </div>
+  <button v-if="panel === 'meeting'" class="primary" @click="emit('toggleMeeting')">
+    <UsersRound />{{ demo.meeting ? '结束会议，返回工位' : '召集产品、前端和测试' }}
+  </button>
+  <div class="row" v-if="!demo.meeting">
+    <button class="outline" @click="emit('locate', FRONTEND)">
+      <MapPin />前端 · {{ team[FRONTEND].name }}</button
+    ><button class="outline" @click="emit('locate', TESTER)">
+      <MapPin />测试 · {{ team[TESTER].name }}
+    </button>
+  </div>
+  <div v-if="demo.log.length" class="log">
+    <p v-for="(s, i) in demo.log.slice(-5)" :key="i"><CheckCheck />{{ s }}</p>
+  </div>
+  <input v-if="demo.phase === 3" v-model="feedback" placeholder="退回意见（可选）" maxlength="70" />
+  <button v-if="demo.meeting && panel === 'task'" class="outline" @click="emit('showMeeting')">
+    会议进行中 · 查看会议
+  </button>
+  <div v-if="!demo.meeting" class="row">
+    <button v-if="demo.phase === 3" class="outline" @click="emit('back')"><Undo2 />退回</button>
+    <button class="primary" @click="emit('advance')">
+      <component :is="demo.phase === 4 ? RotateCcw : demo.phase === 0 ? Play : ArrowRight" />{{
+        demo.stage.action
+      }}
+    </button>
+  </div>
+  <button class="outline" @click="emit('locate', panel === 'task' ? OFFICE : MEETING_ROOM)">
+    <Footprints />前往{{ panelTitles[panel] }}
+  </button>
+  <p class="muted">仅演示任务流转，不调用 Codex，不修改 PHM 数据。</p>
+</template>

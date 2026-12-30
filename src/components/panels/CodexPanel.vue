@@ -12,26 +12,17 @@ import {
   Monitor,
   ArrowDown,
 } from 'lucide-vue-next'
-import { roster, type Person } from './people'
-import {
-  state,
-  run,
-  busy,
-  connected,
-  pending,
-  task,
-  tab,
-  slot,
-  text,
-  writable,
-  published,
-  child,
-  clockAt,
-} from './live'
+import { roster } from '../../constants/people'
+import type { Person } from '../../types/person'
+import { useLive } from '../../composables/useLive'
+import { OFFICE, STAFF_COUNT } from '../../constants/studio'
+import { clockAt } from '../../utils/live'
+
+const { state, run, busy, connected, pending, task, tab, slot, text, writable, published, child } = useLive()
 const props = defineProps<{ team: Person[] }>()
 const emit = defineEmits<{ locate: [i: number] }>()
 const label = (i: number) =>
-  i === -1 ? '通用子任务' : i === 12 ? '主管席' : props.team[i].name + ' · ' + roster[i][1]
+  i === -1 ? '通用子任务' : i === OFFICE ? '主管席' : props.team[i].name + ' · ' + roster[i][1]
 const feed = ref<HTMLElement>(),
   following = ref(true)
 const disabled = computed(() => pending.value || !connected.value || !state.value.dir)
@@ -41,7 +32,7 @@ const queue = computed(
     !task.value.owned &&
     (!task.value.resumable || !['已完成', '有工具失败', '失败', '已中断'].includes(task.value.status)),
 )
-const readOnly = computed(() => slot.value !== 12 && state.value.roles[slot.value]?.readOnly)
+const readOnly = computed(() => slot.value !== OFFICE && state.value.roles[slot.value]?.readOnly)
 const checkWrite = computed(() => tab.value === 'new' ? writable.value && !readOnly.value : tab.value === 'current' && !!task.value?.writable)
 const sendLabel = computed(() =>
   tab.value === 'new'
@@ -110,7 +101,7 @@ function draft() {
   text.value = ''
   child.value = ''
   writable.value = false
-  slot.value = 12
+  slot.value = OFFICE
 }
 </script>
 <template>
@@ -168,9 +159,9 @@ function draft() {
     </template>
     <template v-if="tab === 'new'">
       <label
-        >负责人 · {{ state.roles.filter((v) => v.ok).length }} / 12 份岗位配置
+        >负责人 · {{ state.roles.filter((v) => v.ok).length }} / {{ STAFF_COUNT }} 份岗位配置
         <select v-model="slot" :disabled="pending">
-          <option :value="12">AI 主管 · 按需求分工</option>
+          <option :value="OFFICE">AI 主管 · 按需求分工</option>
           <option v-for="(r, i) in state.roles" :key="r.key" :value="i" :disabled="!r.ok">
             {{ label(i) }} · {{ r.key }}{{ r.ok ? '' : '（未配置）' }}
           </option>
@@ -274,7 +265,7 @@ function draft() {
             disabled ||
             !text.trim() ||
             (busy && task?.status !== '工作中') ||
-            (tab === 'new' && slot !== 12 && !state.roles[slot]?.ok)
+            (tab === 'new' && slot !== OFFICE && !state.roles[slot]?.ok)
           "
           @click="submit"
         >
