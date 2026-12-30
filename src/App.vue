@@ -83,6 +83,7 @@ const team = ref(saved()),
   near = ref(-1),
   selected = ref(0),
   panel = ref(''),
+  software = ref(false),
   high = ref(true),
   locked = ref(false)
 const places = ['老板办公室', '研发会议室', '咖啡休息区'],
@@ -326,6 +327,8 @@ onMounted(async () => {
   await nextTick()
   try {
     world = createWorld(canvas.value!, team.value, labelRefs, (i) => (near.value = i), open)
+    software.value = world.software
+    high.value = !world.software
     sync()
     requestAnimationFrame(() => (ready.value = true))
   } catch (e) {
@@ -643,7 +646,8 @@ onBeforeUnmount(() => {
         <template v-if="panel === 'prefs'">
           <label class="check">全景工位标签<input type="checkbox" v-model="tags" /></label>
           <label class="check">高清渲染<input type="checkbox" v-model="high" /></label>
-          <p>运行不流畅时可关闭高清渲染。</p>
+          <p v-if="software">检测到软件渲染，建议关闭高清渲染以提高流畅度。</p>
+          <p v-else>运行不流畅时可关闭高清渲染。</p>
           <button class="outline" @click="changeMode" :disabled="busy || pending">
             {{ live ? '切换到离线模拟' : '切换到真实 Codex' }}
           </button>

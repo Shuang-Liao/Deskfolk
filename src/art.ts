@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 export type Parent = T.Object3D
 type Paint = string | T.Material
 const cache = new Map<string, T.BufferGeometry>(),
@@ -14,7 +14,11 @@ function add<TT extends Parent>(p: Parent, o: TT, x: number, y: number, z: numbe
   o.position.set(x, y, z)
   return o
 }
-export const group = (p: Parent, x = 0, y = 0, z = 0) => add(p, new T.Group(), x, y, z)
+export function group(p: Parent, x = 0, y = 0, z = 0) {
+  const child = add(p, new T.Group(), x, y, z)
+  child.userData.lowDetail = p.userData.lowDetail
+  return child
+}
 export function material(c: Paint) {
   if (typeof c !== 'string') return c
   if (!mats.has(c)) mats.set(c, new T.MeshStandardMaterial({ color: c, roughness: 0.86 }))
@@ -37,10 +41,12 @@ export function box(
   d: number,
   r = 0,
 ) {
+  // Keep rounded silhouettes on faces and furniture, skip small bevels on software renderers.
+  if (p.userData.lowDetail && r < 0.075) r = 0
   const o = mesh(
     p,
     r
-      ? shape([w, h, d, r].join(), () => new RoundedBoxGeometry(w, h, d, 1, r))
+      ? shape([w, h, d, r].join(), () => mergeVertices(new RoundedBoxGeometry(w, h, d, 1, r)))
       : shape('cube', () => new T.BoxGeometry()),
     c,
     x,
@@ -51,9 +57,10 @@ export function box(
   return o
 }
 export function ball(p: Parent, c: Paint, x: number, y: number, z: number, w: number, h = w, d = w) {
+  const segments = p.userData.lowDetail ? (Math.min(w, h, d) < 0.1 ? 6 : 8) : 16
   const o = mesh(
     p,
-    shape('ball', () => new T.SphereGeometry(1, 16, 12)),
+    shape('ball' + segments, () => new T.SphereGeometry(1, segments, Math.floor(segments * 0.75))),
     c,
     x,
     y,
@@ -73,6 +80,7 @@ export function cyl(
   r2 = r,
   n = 16,
 ) {
+  if (p.userData.lowDetail) n = Math.min(n, r < 0.08 ? 5 : r < 0.3 ? 8 : 12)
   const o = mesh(
     p,
     shape('c' + r2 / r + ',' + n, () => new T.CylinderGeometry(1, r2 / r, 1, n)),
@@ -92,6 +100,7 @@ export function rod(p: Parent, c: Paint, a: number[], b: number[], r: number) {
 }
 // Bake opaque solids once per rigid part. Animated pivots and textured displays stay separate.
 const baked = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })
+const diffuse = new T.MeshLambertMaterial({ vertexColors: true })
 export function batch(root: Parent) {
   root.updateWorldMatrix(true, true)
   const inv = root.matrixWorld.clone().invert(),
@@ -108,7 +117,8 @@ export function batch(root: Parent) {
       items.push(m)
   })
   for (const m of items) {
-    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()
+    // All solid primitives are indexed. Keep shared vertices when combining rigid parts.
+    const geo = m.geometry.clone()
     geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld))
     geo.deleteAttribute('uv')
     const n = geo.attributes.position.count,
@@ -120,7 +130,7 @@ export function batch(root: Parent) {
   }
   if (parts.length) {
     const merged = mergeGeometries(parts)
-    const m = new T.Mesh(merged, baked)
+    const m = new T.Mesh(merged, root.userData.lowDetail ? diffuse : baked)
     root.add(m)
     m.castShadow = m.receiveShadow = true
     parts.forEach((o) => o.dispose())

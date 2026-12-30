@@ -5,6 +5,12 @@ import { office, points } from './room'
 import { human, type Person } from './people'
 import { group, box, sign, batch, shadow, ink, wood, panel, surface } from './art'
 
+function softwareRendering(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const name = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
+  return /Basic Render Driver|WARP|SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(name)
+}
+
 export function createWorld(
   canvas: HTMLCanvasElement,
   people: Person[],
@@ -18,7 +24,9 @@ export function createWorld(
     antialias: true,
     powerPreference: 'high-performance',
   })
-  renderer.shadowMap.enabled = true
+  const software = softwareRendering(renderer.getContext())
+  let high = !software
+  renderer.shadowMap.enabled = high
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene(),
@@ -35,6 +43,7 @@ export function createWorld(
   const fill = new T.DirectionalLight(0xc0e7ff, 0.84)
   fill.position.set(6, 8, -10)
   scene.add(sun, fill)
+  scene.userData.lowDetail = software
   const { blocks, refresh } = office(scene)
   const shell = group(scene)
   box(shell, '#cfe3df', 0, 5.13, 0, 26, 0.14, 14)
@@ -104,8 +113,7 @@ export function createWorld(
   let width = 0,
     height = 0,
     aspect = 1,
-    dirty = true,
-    high = true
+    dirty = true
   const point = new T.Vector3()
   function positionMap() {
     // Frame the cutaway including the skyline, with space for the toolbar.
@@ -137,8 +145,13 @@ export function createWorld(
     width = canvas.clientWidth
     height = canvas.clientHeight
     aspect = width / height
-    renderer.setPixelRatio(high ? Math.min(devicePixelRatio * 1.3, 1.72) : 0.85)
-    renderer.setSize(width, height, false)
+    // Bound software rasterization cost even on a large or high-DPI display.
+    const ratio = high
+      ? Math.min(devicePixelRatio * 1.3, 1.72)
+      : software
+        ? Math.min(0.85, Math.sqrt(650_000 / (width * height)))
+        : 0.85
+    renderer.setDrawingBufferSize(width, height, ratio)
     eye.aspect = aspect
     eye.updateProjectionMatrix()
     positionMap()
@@ -353,11 +366,11 @@ export function createWorld(
     raf = 0
   function loop(ms: number) {
     raf = requestAnimationFrame(loop)
-    if (!dirty && ms - last < (paused ? 80 : first ? 15 : 32)) return
+    if (document.hidden || (!dirty && (paused || ms - last < (first ? 15 : 32)))) return
     const dt = Math.min(0.075, (ms - last) / 1000),
       t = ms / 1000
     last = ms
-    if (first) walk(dt, t)
+    if (first) walk(paused ? 0 : dt, t)
     else boss.animate(t, false)
     workers.forEach((h, i) =>
       h.animate(
@@ -373,18 +386,23 @@ export function createWorld(
   }
   raf = requestAnimationFrame(loop)
   return {
+    software,
     mode,
     changeZoom,
     locate,
     overview,
     focus,
     quality(on: boolean) {
+      if (high === on) return
       high = on
+      renderer.shadowMap.enabled = high
+      renderer.shadowMap.needsUpdate = high
       resize()
     },
     pause(flag: boolean) {
       paused = flag
       if (flag) unlock()
+      else dirty = true
     },
     update(people: Person[], states: string[], title: string, meeting: boolean, screens?: Screen[]) {
       if (meetingNow !== meeting) renderer.shadowMap.needsUpdate = true
