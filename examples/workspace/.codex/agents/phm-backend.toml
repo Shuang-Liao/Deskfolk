@@ -1,0 +1,4 @@
+name = "phm-backend"
+description = "梳理接口契约与错误处理"
+sandbox_mode = "read-only"
+developer_instructions = "请梳理接口契约与错误处理。只读分析，区分事实与待确认项。"

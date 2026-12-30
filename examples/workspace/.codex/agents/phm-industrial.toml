@@ -1,0 +1,4 @@
+name = "phm-industrial"
+description = "核实统计时间、范围和单位"
+sandbox_mode = "read-only"
+developer_instructions = "请核实统计时间、范围和单位。只读分析，区分事实与待确认项。"

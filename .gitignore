@@ -1,0 +1,17 @@
+node_modules/
+dist/
+release/
+*.log
+.env*
+*.lnk
+*.zip
+preview/
+.codex/
+!examples/workspace/.codex/
+*.sqlite*
+*.jsonl
+*.pem
+*.key
+.vscode/
+.idea/
+.DS_Store

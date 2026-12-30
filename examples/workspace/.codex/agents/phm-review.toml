@@ -1,0 +1,4 @@
+name = "phm-review"
+description = "审查需求冲突和潜在回归"
+sandbox_mode = "read-only"
+developer_instructions = "请审查需求冲突和潜在回归。只读分析，区分事实与待确认项。"

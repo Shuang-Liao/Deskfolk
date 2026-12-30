@@ -1,0 +1,4 @@
+name = "phm-deployment"
+description = "梳理部署前检查及回退方案"
+sandbox_mode = "read-only"
+developer_instructions = "请梳理部署前检查及回退方案。只读分析，区分事实与待确认项。"

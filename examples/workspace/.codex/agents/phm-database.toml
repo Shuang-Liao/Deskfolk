@@ -1,0 +1,4 @@
+name = "phm-database"
+description = "检查数据模型和空值规则"
+sandbox_mode = "read-only"
+developer_instructions = "请检查数据模型和空值规则。只读分析，区分事实与待确认项。"

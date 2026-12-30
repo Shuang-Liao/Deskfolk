@@ -1,0 +1,4 @@
+name = "phm-architecture"
+description = "分析模块边界和数据流"
+sandbox_mode = "read-only"
+developer_instructions = "请分析模块边界和数据流。只读分析，区分事实与待确认项。"

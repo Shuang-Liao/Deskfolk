@@ -1,0 +1,4 @@
+name = "phm-knowledge"
+description = "撰写简明的用户操作指南"
+sandbox_mode = "read-only"
+developer_instructions = "请撰写简明的用户操作指南。只读分析，区分事实与待确认项。"

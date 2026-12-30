@@ -1,0 +1,4 @@
+name = "phm-requirements"
+description = "整理用户目标与可验证的验收条件"
+sandbox_mode = "read-only"
+developer_instructions = "请整理用户目标与可验证的验收条件。只读分析，区分事实与待确认项。"
