@@ -1,6 +1,7 @@
 import type { panelTitles } from '../constants/studio'
 import type { stages } from '../constants/demo'
 
+export type Gesture = 'wave' | 'coffee' | 'report' | 'cheer'
 export type Panel = keyof typeof panelTitles
 export type ShowPanel = (panel?: Panel) => void
 export type Notify = (message: string) => void

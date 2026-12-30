@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import type { Person } from '../types/person'
 import { defaults, isTeam } from '../utils/team'
 
-const storageKey = 'phm-team'
+const storageKey = 'deskfolk-team'
 
 function loadTeam(): Person[] {
   try {

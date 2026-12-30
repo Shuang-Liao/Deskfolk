@@ -1,4 +1,5 @@
 import { computed, reactive, ref, type Ref } from 'vue'
+import { deliver } from './town'
 import { FRONTEND, TESTER, issue, stages } from '../constants/demo'
 import type { Person } from '../types/person'
 import type { DemoTask, Notify, ShowPanel } from '../types/studio'
@@ -44,6 +45,7 @@ export function useDemoTask(team: Ref<Person[]>, show: ShowPanel, toast: Notify)
         '老板已验收 · 任务完成',
       ][phase.value],
     )
+    if (phase.value===3) deliver([FRONTEND, TESTER])
     phase.value++
     toast(demo.stage.description)
     if (phase.value < 3) show()

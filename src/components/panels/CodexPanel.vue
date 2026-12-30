@@ -43,6 +43,7 @@ const sendLabel = computed(() =>
         ? '追加要求'
         : '继续此会话',
 )
+const collaborate=ref(false)
 const confirmWrite = ref(false)
 function scroll() {
   if (feed.value) feed.value.scrollTop = feed.value.scrollHeight
@@ -77,11 +78,14 @@ async function submit() {
   if (
     await run(fresh ? 'start' : 'send', {
       slot: slot.value,
-      text: text.value,
+      text: fresh && slot.value===OFFICE && collaborate.value
+        ? '请组织多智能体协作，遵循项目权限与 AGENTS.md。先明确需求和验收条件，再按职责分派给可用岗位，汇总讨论结果，协调实现与独立复核。没有可用子任务时如实说明。可用岗位为 '+state.value.roles.filter(r=>r.ok).map(r=>r.key).join('、')+'。需求如下\n'+text.value
+        : text.value,
       writable: writable.value,
       id: task.value?.id,
     })
   ) {
+    collaborate.value=false
     text.value = ''
     following.value = true
   }
@@ -167,6 +171,7 @@ function draft() {
           </option>
         </select>
       </label>
+      <label v-if="slot===OFFICE" class="check">团队协作 · 允许主管分派子任务（可能增加额度消耗）<input type="checkbox" v-model="collaborate" /></label>
       <label class="check"
         ><span>允许修改项目文件</span
         ><input type="checkbox" v-model="writable" :disabled="pending || readOnly"

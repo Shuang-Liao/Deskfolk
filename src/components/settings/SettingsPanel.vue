@@ -22,7 +22,7 @@ const emit = defineEmits<{ changeMode: []; restartDemo: [] }>()
     <RotateCcw />重置模拟任务
   </button>
   <div class="card">
-    <small>PHM AI Studio　v0.2.4</small>
+    <small>Deskfolk　v0.3.0</small>
     <p>真实模式使用本人 Codex 账号。已派发任务保存在 Codex 会话中。离线模式仅使用示例数据。</p>
   </div>
 </template>

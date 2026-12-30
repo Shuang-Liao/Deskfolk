@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import TownPanel from '../components/panels/TownPanel.vue'
+import { town, record, events, advanceProject, observeTurn } from '../composables/town'
+import { computed, useTemplateRef, onMounted, onBeforeUnmount, watch } from 'vue'
 import StudioHeader from '../components/layout/StudioHeader.vue'
 import PanelShell from '../components/layout/PanelShell.vue'
 import StudioScene from '../components/scene/StudioScene.vue'
+import StaffInteraction from '../components/staff/StaffInteraction.vue'
 import StaffList from '../components/staff/StaffList.vue'
 import StaffDetail from '../components/staff/StaffDetail.vue'
 import StaffEditor from '../components/staff/StaffEditor.vue'
@@ -21,12 +24,12 @@ import { useLive } from '../composables/useLive'
 import type { Person } from '../types/person'
 import { getStations } from '../utils/team'
 
-const { live, screens } = useLive()
+const { live, screens, task } = useLive()
 
 const scene = useTemplateRef<InstanceType<typeof StudioScene>>('scene')
 const { message, toast } = useToast()
 const { team, saveMember } = useTeam()
-const { panel, selected, show, open } = usePanel((visible) => scene.value?.pause(visible))
+const { visiting, panel, selected, show, open } = usePanel((visible) => scene.value?.pause(visible))
 const { demo, note, feedback, reset, advance, back, supplement, toggleMeeting } = useDemoTask(
   team,
   show,
@@ -39,9 +42,72 @@ const { changeMode } = useStudioMode(
   show,
   toast,
 )
-const stations = computed(() =>
-  getStations(team.value, demo, live.value ? screens.value : undefined),
-)
+const stations = computed(() => {
+  const all = getStations(team.value, demo, live.value ? screens.value : undefined)
+  const p = town.project
+  if (!live.value && p && p.stage < 3 && all[p.team[p.stage]].status === '待命')
+    all[p.team[p.stage]].status = '模拟协作'
+  return all
+})
+
+watch(task, (next, prev) => {
+  if (!live.value) return
+  const before = town.real
+  observeTurn(next, prev)
+  if (town.real > before) toast(town.log[0])
+})
+let timer = 0
+let ticks = 0
+onMounted(() => {
+  timer = window.setInterval(() => {
+    if (document.hidden) return
+    ticks++
+    if (town.project && town.project.stage < 3) {
+      advanceProject(team.value.map((p) => p.name))
+      if (!panel.value) toast('模拟协作 · ' + town.log[0])
+    }
+    if (ticks % 10 === 4 && town.event < 0 && !town.project) {
+      town.event = Math.floor(Math.random() * events.length)
+      const e = events[town.event]
+      record('模拟事件 · ' + team.value[e.who].name + '提出了「' + e.title + '」')
+      if (!panel.value) toast(town.log[0] + ' · 查看小镇')
+    }
+    if (ticks % 5 === 2 && !panel.value && !demo.meeting && !scene.value?.fp) {
+      const candidates = team.value
+        .map((_, i) => i)
+        .filter((i) => !['工作中', '会议中', '模拟协作'].includes(stations.value[i].status))
+      if (!candidates.length) return
+      const i = candidates[Math.floor(Math.random() * candidates.length)]
+      const j = i % 4 === 3 ? i - 1 : i + 1
+      const kind = candidates.includes(j) ? ticks % 3 : ticks % 2
+      const name = team.value[i].name
+      const line =
+        kind === 0
+          ? name + ' 正在喝咖啡'
+          : kind === 1
+            ? name + ' 汇报 · ' + stations.value[i].status
+            : name + ' 到 ' + team.value[j].name + ' 的工位交流'
+      scene.value?.activity(i, kind)
+      record(line)
+      toast(line)
+    }
+  }, 4000)
+})
+onBeforeUnmount(() => clearInterval(timer))
+
+const progress = computed(() => {
+  const i = selected.value
+  const status = stations.value[i].status
+  if (live.value) {
+    const screen = screens.value[i]
+    const detail = screen.output ? screen.output.slice(-100) : screen.title || screen.emptyHint
+    return [status, detail].filter(Boolean).join(' · ')
+  }
+  if (status === '模拟协作')
+    return '正在处理「' + town.project?.title + '」，可在小镇查看交接记录。'
+  if (status === '待命') return '我现在待命，随时可以接新任务。'
+  return [status, demo.title, demo.stage.label, demo.stage.description].join(' · ')
+})
 
 function save(draft: Person) {
   const result = saveMember(selected.value, draft)
@@ -94,7 +160,16 @@ function restartDemo() {
     />
 
     <PanelShell v-if="panel" :panel="panel" :live="live" @close="show()">
-      <CodexPanel v-if="panel === 'codex'" :team="team" @locate="go" />
+      <StaffInteraction
+        v-if="visiting"
+        :key="selected"
+        :index="selected"
+        :name="team[selected].name"
+        :progress="progress"
+        @react="scene?.react(selected, $event)"
+      />
+      <TownPanel v-if="panel === 'town'" :team="team" @work="show('task')" />
+      <CodexPanel v-else-if="panel === 'codex'" :team="team" @locate="go" />
       <StaffList
         v-else-if="panel === 'staff'"
         :team="team"

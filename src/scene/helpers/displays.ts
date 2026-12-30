@@ -79,7 +79,7 @@ export function updateDisplays(
     v.fillRect(0, 0, 600, 324)
     v.fillStyle = '#66ead4'
     v.font = 'bold 24px Arial'
-    v.fillText('PHM   /   ' + (i === OFFICE ? 'CEO' : ('0' + (i + 1)).slice(-2)), 28, 43)
+    v.fillText('Deskfolk   /   ' + (i === OFFICE ? 'CEO' : ('0' + (i + 1)).slice(-2)), 28, 43)
     v.fillStyle = '#ffc076'
     v.font = 'bold 23px Microsoft YaHei'
     v.fillText(screens ? 'CODEX' : '模拟演示', 458, 44)

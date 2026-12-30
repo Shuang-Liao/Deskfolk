@@ -1,9 +1,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { town } from './town'
 import { OFFICE } from '../constants/studio'
 import { createWorld } from '../scene/engine'
 import { useLive } from './useLive'
 import type { Person } from '../types/person'
-import type { DemoTask, Workstation } from '../types/studio'
+import type { Gesture, DemoTask, Workstation } from '../types/studio'
 
 interface SceneData {
   team: Person[]
@@ -15,6 +16,7 @@ export function useScene(data: SceneData, open: (index: number) => void) {
   const { live, screens, task } = useLive()
   const canvas = ref<HTMLCanvasElement>()
   const labels: HTMLElement[] = []
+  const portrait = ref(false)
   const fp = ref(false)
   const tags = ref(true)
   const ready = ref(false)
@@ -68,6 +70,7 @@ export function useScene(data: SceneData, open: (index: number) => void) {
     },
     { deep: true },
   )
+  watch(()=>town.owned.slice(),ids=>world?.decorate(ids))
   watch(high, (value) => world?.quality(value))
 
   const lockChanged = () => {
@@ -79,6 +82,7 @@ export function useScene(data: SceneData, open: (index: number) => void) {
     if (!canvas.value) return
     try {
       world = createWorld(canvas.value, data.team, labels, (index) => (near.value = index), open)
+      world.decorate(town.owned)
       software.value = world.software
       high.value = !world.software
       sync()
@@ -115,6 +119,12 @@ export function useScene(data: SceneData, open: (index: number) => void) {
     zoom: (delta: number) => world?.changeZoom(delta),
     overview: () => world?.overview(),
     focus: (index: number) => world?.focus(index),
+    activity: (i:number, kind:number)=>world?.activity(i,kind),
+    portrait,
+    react(index: number, action: Gesture | null) {
+      portrait.value = !!action
+      world?.react(index, action)
+    },
     replace: (index: number, style: number) => world?.replace(index, style),
   }
 }

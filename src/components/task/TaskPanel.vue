@@ -29,7 +29,7 @@ const emit = defineEmits<{
 <template>
   <div class="card">
     <small
-      ><Flag />{{ panel === 'meeting' ? '会议议题' : '模拟任务  /  PHM-001'
+      ><Flag />{{ panel === 'meeting' ? '会议议题' : '模拟任务  /  Deskfolk-001'
       }}<em>{{ demo.stage.label }}</em></small
     >
     <h3>{{ demo.title }}</h3>
@@ -70,5 +70,5 @@ const emit = defineEmits<{
   <button class="outline" @click="emit('locate', panel === 'task' ? OFFICE : MEETING_ROOM)">
     <Footprints />前往{{ panelTitles[panel] }}
   </button>
-  <p class="muted">仅演示任务流转，不调用 Codex，不修改 PHM 数据。</p>
+  <p class="muted">仅演示任务流转，不调用 Codex，不修改 项目数据。</p>
 </template>

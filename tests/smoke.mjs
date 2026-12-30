@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const user = mkdtempSync(join(tmpdir(), 'phm-studio-tests-'))
+const user = mkdtempSync(join(tmpdir(), 'deskfolk-studio-tests-'))
 const packaged = process.argv[2]
 const app = await electron.launch({
   args: ['--user-data-dir=' + user, ...(packaged ? [] : ['.'])],

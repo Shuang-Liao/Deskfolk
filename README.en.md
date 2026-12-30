@@ -1,4 +1,4 @@
-# PHM AI Studio · A 3D Office for Codex
+# Deskfolk · A 3D Office for Codex
 
 [简体中文](./README.md) · **English**
 
@@ -13,8 +13,8 @@ Walk through a 3D office to see what your development team is working on. Click 
 Use Windows x64 with Node.js 24 and npm 11. Run these commands in PowerShell.
 
 ```powershell
-git clone https://github.com/Shuang-Liao/PHM-AI-Studio.git
-cd PHM-AI-Studio
+git clone https://github.com/Shuang-Liao/Deskfolk.git
+cd Deskfolk
 npm.cmd ci
 npm.cmd run build
 npm.cmd start
@@ -33,6 +33,16 @@ The app starts in **offline demo mode** on first launch. You can explore without
 | Walk, sprint, release the mouse | WASD, Shift, Esc |
 | Open the team roster, interact with a nearby desk | Tab, E |
 | Open the task panel, call a meeting, toggle labels | T, M, H |
+
+## Run your town
+
+Open the coin button to see team updates, training, the shop and achievements. Visit a desk and press E. Each of the four interactions earns 5 XP and one bond point per teammate once a day. Gain a level every 20 XP and unlock Focus before choosing a specialization.
+
+Enter a simulated request or accept a random incident. Keyword-based assignments and scripted handoffs cost no model credits and generate no code. Accept a delivery for 25 coins, then buy plants, a bookcase or a walkable terrace. Progress stays on this device. Streaks use local calendar days.
+
+For real collaboration, select the supervisor, enable team collaboration and send the request. Delegation depends on local roles, permissions and Codex support and can use additional credits. Each successful locally initiated turn observed in the app earns 60 coins once. Opening history earns nothing.
+
+Version 0.3.0 uses a separate profile. Existing saves are not migrated automatically. Update both the file names and TOML name fields of custom roles to the deskfolk- prefix shown in the examples.
 
 ## Connect to local Codex
 

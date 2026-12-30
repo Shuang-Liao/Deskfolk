@@ -1,3 +1,4 @@
+import type { Gesture } from '../../types/studio'
 import type { Group } from 'three'
 import { roster } from '../../constants/people'
 import { ball, box, cyl, group, batch, rod, type Parent } from '../helpers/geometry'
@@ -140,14 +141,26 @@ export function human(parent: Parent, id: number, seated: boolean) {
   batch(eyes)
   return {
     root,
-    animate(t: number, active: boolean, walking = false, meeting = false, drinks = false) {
+    animate(
+      t: number,
+      active: boolean,
+      walking = false,
+      meeting = false,
+      drinks = false,
+      gesture?: Gesture,
+      elapsed = 0,
+    ) {
       const a = t * 1.25 + id * 8.3
       const phase = (t + id * 4.1) % 12
-      const sip =
-        drinks && !active && !meeting
+      const lift = Math.max(0, Math.min(1, elapsed * 3, (2.1 - elapsed) * 2.5))
+      const sip = gesture
+        ? gesture === 'coffee'
+          ? lift
+          : 0
+        : drinks && !active && !meeting
           ? Math.pow(Math.max(0, Math.sin(phase * 1.35)), 2) * (phase < 2.33 ? 1 : 0)
           : 0
-      cup.visible = drinks && !active && !meeting
+      cup.visible = gesture ? gesture === 'coffee' : drinks && !active && !meeting
       body.position.y =
         (seated ? 0.866 : 1) +
         0.014 * Math.sin(a * 2) +
@@ -161,6 +174,16 @@ export function human(parent: Parent, id: number, seated: boolean) {
         : meeting
           ? 0.09 * Math.sin(t * 6)
           : 0.046 * Math.sin(a) - sip * 0.08
+      head.rotation.z = 0
+      if (gesture) {
+        head.rotation.y = -0.52
+        head.rotation.x = -0.18 - sip * 0.1
+        if (gesture === 'report') head.rotation.x += 0.19 * lift * Math.sin(elapsed * 8)
+        if (gesture === 'cheer') {
+          head.rotation.z = 0.18 * lift
+          body.position.y += 0.1 * lift * Math.abs(Math.sin(elapsed * 6))
+        }
+      }
       eyes.scale.y = 0.99 - 0.92 * Math.pow(Math.max(0, Math.cos(a)), 450)
       eyes.position.y = 0.24 * (1 - eyes.scale.y)
       arms.forEach((arm, j) => {
@@ -172,12 +195,23 @@ export function human(parent: Parent, id: number, seated: boolean) {
               ? 0.038 * Math.sin(t * 14 + id + j * 2)
               : 0.042 + 0.017 * Math.cos(a)
             : 0
+        arm.rotation.y = arm.rotation.z = 0
         if (j === 1 && cup.visible) {
           arm.rotation.x = -0.05 - 0.65 * sip
           arm.rotation.y = -0.1 * sip
           cup.rotation.x = 0.055 + 0.38 * sip
         }
-        if (meeting) arm.rotation.x = -0.09 - 0.26 * Math.max(0, Math.sin(a * 2 + j * 3.1))
+        if (meeting && !gesture)
+          arm.rotation.x = -0.09 - 0.26 * Math.max(0, Math.sin(a * 2 + j * 3.1))
+        if (gesture === 'wave' && !j) {
+          arm.rotation.order = 'ZXY'
+          arm.rotation.x -= 1.28 * lift
+          arm.rotation.z = (0.55 + 0.33 * Math.sin(elapsed * 12)) * lift
+        }
+        if (gesture === 'cheer') {
+          arm.rotation.x -= 0.95 * lift
+          arm.rotation.y = side * 0.65 * lift
+        }
         legs[j].rotation.x = walking ? -side * 0.5 * Math.sin(t * 9) : 0
       })
     },

@@ -1,4 +1,4 @@
-# PHM AI Studio · 数字员工工作室
+# Deskfolk · 工位小镇
 
 **简体中文** · [English](./README.en.md)
 
@@ -13,8 +13,8 @@
 建议使用 Windows x64、Node.js 24 和 npm 11。在 PowerShell 中运行以下命令。
 
 ```powershell
-git clone https://github.com/Shuang-Liao/PHM-AI-Studio.git
-cd PHM-AI-Studio
+git clone https://github.com/Shuang-Liao/Deskfolk.git
+cd Deskfolk
 npm.cmd ci
 npm.cmd run build
 npm.cmd start
@@ -28,6 +28,16 @@ npm.cmd start
 | 移动、加速、释放鼠标 | WASD、Shift、Esc |
 | 查看名册、操作附近工位 | Tab、E |
 | 打开任务台、召集会议、切换标签 | T、M、H |
+
+## 经营工位小镇
+
+点击右上角「小镇」查看动态、成长、商店和成就。点工位或靠近后按 E 可以问进度、送咖啡、鼓励和打招呼。每位同事每天每项首次互动增加 1 点默契和 5 点经验。每 20 点经验升一级，先学专注，再选带教或精算。
+
+在「动态」输入一条模拟需求，或接下缺陷、性能优化和会议事件。小镇会按关键词分派岗位并模拟交接，验收可得 25 金币。模拟过程不会生成代码或调用模型。用金币添置窗台花园、阅读角，或扩建入口外的观景露台。进度保存在本机，连续交付按本地自然日计算。
+
+真实协作需要在 Codex 工作台选择主管、勾选「团队协作」并主动发送。实际分工取决于项目权限、岗位配置和 Codex 支持，可能增加额度消耗。本机发起的任务在应用观察到一轮成功完成时奖励 60 金币，按会话和轮次去重。打开历史会话不发奖。
+
+升级到 0.3.0 后使用独立的应用数据目录，旧存档不会自动迁移。自定义岗位请按示例将文件名和 TOML 的 name 同步更新为 deskfolk- 前缀。
 
 ## 接入本机 Codex
 

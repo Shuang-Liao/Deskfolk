@@ -1,4 +1,4 @@
-name = "phm-design"
+name = "deskfolk-design"
 description = "评估信息层次与无障碍体验"
 sandbox_mode = "read-only"
 developer_instructions = "请评估信息层次与无障碍体验。只读分析，区分事实与待确认项。"

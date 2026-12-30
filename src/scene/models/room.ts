@@ -99,8 +99,8 @@ export function office(scene: T.Scene) {
     let b = box(base, glow, i * 0.32, 3.81, -6.475, 0.196, i === 0 ? 0.85 : 0.5, 0.08)
     b.rotation.z = -0.38
   }
-  sign(base, 'PHM  AI  STUDIO', 0, 2.94, -6.485, 5.08, 0.93)
-  sign(base, '数 字 员 工 研 发 中 心', 0, 2.15, -6.485, 4.04, 0.55, '#89ead6')
+  sign(base, 'DESKFOLK', 0, 2.94, -6.485, 5.08, 0.93)
+  sign(base, '工 位 小 镇', 0, 2.15, -6.485, 4.04, 0.55, '#89ead6')
   for (let i = -5; i <= 5; i++) if (Math.abs(i) > 1) plant(base, i * 2 + 0.38, 0.98, -6.68, 0.37)
   function rug(x: number, z: number, w: number, d: number, c: string) {
     box(base, c, x, 0.023, z, w, 0.046, d, 0.023)
@@ -158,7 +158,7 @@ export function office(scene: T.Scene) {
     v.fillRect(0, 0, 768, 416)
     v.fillStyle = '#6af7db'
     v.font = 'bold 25px Arial'
-    v.fillText('PHM   /   PROJECT  LAB', 38, 55)
+    v.fillText('Deskfolk   /   PROJECT  LAB', 38, 55)
     v.fillStyle = '#ffffff'
     v.font = 'bold 47px Microsoft YaHei'
     v.fillText('研发会议室', 36, 130)
@@ -224,8 +224,47 @@ export function office(scene: T.Scene) {
   }
   batch(base)
   const displays = createDesks(scene, obstacle)
-  const shell = createShell(scene)
-  return { blocks, displays, shell }
+  const { shell, frontWall } = createShell(scene)
+  const garden = group(scene),
+    library = group(scene, -12.47, 0, 0.78),
+    deck = group(scene)
+  for (const x of [-7, -5, -3.9, 3.9, 5, 7]) plant(garden, x, 0.97, -6.67, 0.78)
+  for (const z of [-0.61, 0.61]) box(library, walnut, 0, 1.1, z, 0.58, 2.2, 0.08)
+  for (let j = 0; j < 5; j++) {
+    box(library, wood, 0, 0.12 + j * 0.5, 0, 0.6, 0.08, 1.24)
+    if (j < 4)
+      for (let k = 0; k < 8; k++)
+        box(
+          library,
+          ['#ffb65d', '#e47e6a', '#45beae', '#eee1ac'][(j + k) % 4],
+          0,
+          0.34 + j * 0.5,
+          -0.49 + k * 0.14,
+          0.44,
+          0.36,
+          0.123,
+        )
+  }
+  box(deck, rim, 0, -0.42, 8.62, 12, 0.74, 3.45, 0.12)
+  for (let j = 0; j < 12; j++) box(deck, wood, 0, -0.025, 7.12 + j * 0.27, 12, 0.05, 0.26)
+  for (const side of [-1, 1]) {
+    box(deck, frame, side * 5.94, 0.49, 8.62, 0.12, 1, 3.44)
+    plant(deck, side * 5.3, 0, 9.52, 1.3)
+    box(deck, wall, side * 9.5, 2.5, 7.08, 7, 5, 0.16)
+  }
+  for (let i = -6; i <= 6; i++) cyl(deck, frame, i, 0.5, 10.23, 0.05, 1)
+  box(deck, frame, 0, 1, 10.23, 12, 0.1, 0.14)
+  const additions = [garden, library, deck]
+  additions.forEach((g) => {
+    batch(g)
+    g.visible = false
+  })
+  function decorate(ids: number[]) {
+    if (ids.includes(1) && !library.visible) obstacle(-12.47, 0.78, 0.6, 1.3)
+    additions.forEach((g, i) => (g.visible = ids.includes(i)))
+    frontWall.visible = !deck.visible
+  }
+  return { blocks, displays, shell, decorate, deck }
 }
 
 function createShell(scene: T.Scene) {
@@ -237,15 +276,16 @@ function createShell(scene: T.Scene) {
     for (const z of [-4, 0, 4])
       box(shell, new T.MeshBasicMaterial({ color: '#fff8df' }), s * 5.47, 4.95, z, 6, 0.105, 0.37)
   }
-  box(shell, '#164756', 0, 2.5, 7.087, 26, 5, 0.16)
-  for (let i = -17; i <= 17; i++) box(shell, wood, i * 0.73, 2.5, 6.96, 0.08, 5, 0.09)
-  const front = group(shell, 0, 2.7, 6.86)
+  const frontWall = group(shell)
+  box(frontWall, '#164756', 0, 2.5, 7.087, 26, 5, 0.16)
+  for (let i = -17; i <= 17; i++) box(frontWall, wood, i * 0.73, 2.5, 6.96, 0.08, 5, 0.09)
+  const front = group(frontWall, 0, 2.7, 6.86)
   front.rotation.y = Math.PI
   box(front, ink, 0, 0, 0, 7.7, 2.56, 0.12)
-  sign(front, 'PHM  AI  STUDIO', 0, 0.3, 0.073, 6.4, 1.16)
-  sign(front, '研发工作室   /   模拟演示', 0, -0.53, 0.071, 4, 0.62, '#5fffd1')
-  batch(shell)
+  sign(front, 'DESKFOLK', 0, 0.3, 0.073, 6.4, 1.16)
+  sign(front, '工 位 小 镇', 0, -0.53, 0.071, 4, 0.62, '#5fffd1')
+  batch(frontWall)
   shell.visible = false
   shell.traverse((o) => (o.castShadow = false))
-  return shell
+  return { shell, frontWall }
 }

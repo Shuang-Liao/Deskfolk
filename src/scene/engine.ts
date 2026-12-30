@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { attendees } from '../constants/demo'
+import type { Gesture } from '../types/studio'
 import type { Screen } from '../types/live'
 import type { Person } from '../types/person'
 import { createCamera } from './camera'
@@ -28,7 +29,7 @@ export function createWorld(
   const scene = new T.Scene()
   addLights(scene)
   scene.userData.lowDetail = software
-  const { blocks, displays, shell } = office(scene)
+  const { blocks, displays, shell, decorate, deck } = office(scene)
   const signs = createSigns(shell)
 
   let meetingNow = false
@@ -54,24 +55,70 @@ export function createWorld(
   const controls = createControls({
     canvas,
     camera,
+    expanded: () => deck.visible,
     blocks,
     avatar: boss.root,
     halo,
     onNear,
     select,
   })
+  const portrait = new T.PerspectiveCamera(42, 1, 0.05, 70)
+  let reaction: { index: number; action: Gesture; start: number; panel: number } | undefined
+  function closeUp(r: NonNullable<typeof reaction>) {
+    const root = workers[r.index].root
+    const { clientWidth: w, clientHeight: h } = canvas
+    const offset = Math.min(w * 0.35, r.panel / 2)
+    portrait.position.set(-2.0, 3.12, 2.35).applyQuaternion(root.quaternion).add(root.position)
+    portrait.lookAt(root.position.x, root.position.y + 1.85, root.position.z)
+    portrait.setViewOffset(w, h, offset, 0, w, h)
+    return portrait
+  }
+  let social: { i: number; kind: number; start: number } | undefined
+  let visitor: ReturnType<typeof human> | undefined
+  const styles = people.map((p) => p.style)
+  function endActivity() {
+    if (social) workers[social.i].root.visible = true
+    social = undefined
+    if (visitor) {
+      visitor.root.removeFromParent()
+      visitor.root.traverse((o) => {
+        if (o instanceof T.Mesh) o.geometry.dispose()
+      })
+      visitor = undefined
+    }
+  }
+  function visit(t: number) {
+    if (!social) return
+    const { i, start } = social
+    const age = t - start
+    if (age >= 6 || meetingNow || active.includes(i)) {
+      endActivity()
+      return
+    }
+    if (!visitor) return
+    const side = i % 4 === 3 ? -1 : 1
+    const travel = Math.min(age, 6 - age, 2) / 2
+    const p = points[i]
+    visitor.root.position.set(p.x + side * travel * 2.8, 0, p.z - 1.53)
+    visitor.root.rotation.y = side * (age > 4 ? -1.57 : age > 2 ? 0.89 : 1.57)
+    visitor.animate(t, false, travel < 1)
+  }
   let active: number[] = []
   let last = 0,
     raf = 0
   function loop(ms: number) {
     raf = requestAnimationFrame(loop)
     const { first, paused } = controls
-    if (document.hidden || (!dirty && (paused || ms - last < (first ? 15 : 32)))) return
+    const elapsed = reaction ? (ms - reaction.start) / 1000 : 0
+    const animating = reaction && elapsed < 2.5
+    if (document.hidden || (!dirty && ((paused && !animating) || ms - last < (first ? 15 : 32))))
+      return
     const dt = Math.min(0.075, (ms - last) / 1000),
       t = ms / 1000
     last = ms
     if (first) controls.walk(paused ? 0 : dt, t)
     else boss.animate(t, false)
+    visit(t)
     workers.forEach((h, i) =>
       h.animate(
         t,
@@ -79,14 +126,46 @@ export function createWorld(
         false,
         meetingNow && attendees.includes(i),
         [1, 6, 11].includes(i),
+        reaction?.index === i
+          ? reaction.action
+          : social?.i === i && social.kind !== 2
+            ? social.kind === 0
+              ? 'coffee'
+              : 'wave'
+            : undefined,
+        social?.i === i ? t - social.start : elapsed,
       ),
     )
-    renderer.render(scene, first ? camera.eye : camera.map)
+    renderer.render(scene, reaction ? closeUp(reaction) : first ? camera.eye : camera.map)
     dirty = false
   }
   raf = requestAnimationFrame(loop)
   return {
     software,
+    decorate(ids: number[]) {
+      decorate(ids)
+      dirty = true
+      renderer.shadowMap.needsUpdate = true
+    },
+    activity(i: number, kind: number) {
+      endActivity()
+      social = { i, kind, start: performance.now() / 1000 }
+      if (kind === 2) {
+        visitor = human(scene, styles[i], false)
+        workers[i].root.visible = false
+      }
+    },
+    react(index: number, action: Gesture | null) {
+      reaction = action
+        ? {
+            index,
+            action,
+            start: performance.now(),
+            panel: document.querySelector('aside')?.clientWidth ?? 418,
+          }
+        : undefined
+      dirty = true
+    },
     mode(first: boolean) {
       controls.mode(first)
       boss.root.visible = halo.visible = !first
@@ -100,6 +179,10 @@ export function createWorld(
     focus: camera.focus,
     quality: graphics.quality,
     pause(flag: boolean) {
+      if (flag && social) {
+        endActivity()
+        dirty = true
+      }
       controls.pause(flag)
       if (!flag) dirty = true
     },
@@ -122,7 +205,7 @@ export function createWorld(
       })
       updateSigns(signs, people, states, title, screens)
       updateDisplays(displays, people, states, title, screens)
-      active = states.map((s, i) => (s === '工作中' ? i : -1))
+      active = states.map((s, i) => (s === '工作中' || s === '模拟协作' ? i : -1))
       dirty = true
     },
     replace(i: number, style: number) {
@@ -130,6 +213,7 @@ export function createWorld(
         if (o instanceof T.Mesh) o.geometry.dispose()
       })
       workers[i].root.removeFromParent()
+      styles[i] = style
       workers[i] = make(i, style)
       renderer.shadowMap.needsUpdate = true
     },

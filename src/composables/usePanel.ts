@@ -8,7 +8,10 @@ export function usePanel(onVisibilityChange: (visible: boolean) => void) {
   const panel = ref<Panel | ''>('')
   const selected = ref(0)
 
+  const visiting = ref(false)
+
   function show(target?: Panel) {
+    visiting.value = target === 'person'
     if (live.value && (target === 'task' || target === 'meeting' || target === 'person')) {
       selectSlot(target === 'person' ? selected.value : OFFICE)
       target = 'codex'
@@ -25,5 +28,5 @@ export function usePanel(onVisibilityChange: (visible: boolean) => void) {
     } else show(placePanels[index - STAFF_COUNT])
   }
 
-  return { panel, selected, show, open }
+  return { visiting, panel, selected, show, open }
 }

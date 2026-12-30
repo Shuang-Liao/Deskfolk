@@ -1,4 +1,4 @@
-name = "phm-mobile"
+name = "deskfolk-mobile"
 description = "评估触控交互和小屏适配"
 sandbox_mode = "read-only"
 developer_instructions = "请评估触控交互和小屏适配。只读分析，区分事实与待确认项。"

@@ -6,6 +6,7 @@ export const CAFE = STAFF_COUNT + 2
 export const places = ['老板办公室', '研发会议室', '咖啡休息区'] as const
 export const placePanels = ['task', 'meeting', 'cafe'] as const
 export const panelTitles = {
+  town: '工位小镇',
   codex: 'Codex 工作台',
   staff: '员工名册',
   person: '员工工位',

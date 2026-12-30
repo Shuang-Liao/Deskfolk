@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const version = JSON.parse(fs.readFileSync('node_modules/electron/package.json', 'utf8')).version
-const product = 'PHM AI Studio'
+const product = 'Deskfolk'
 const cache = path.join(process.env.LOCALAPPDATA, 'electron', 'Cache')
 const zipName = 'electron-v' + version + '-win32-x64.zip'
 const expected = JSON.parse(fs.readFileSync('node_modules/electron/checksums.json', 'utf8'))[zipName]
@@ -22,7 +22,7 @@ const electronZipDir = (fs.existsSync(cache) ? fs.readdirSync(cache) : [])
 // The renderer is already bundled. Ship only its local assets and the sandboxed Electron entry.
 const [out] = await packager({
   dir: '.',
-  out: 'release/v0.2.4',
+  out: 'release/v0.3.0',
   platform: 'win32',
   arch: 'x64',
   name: product,
@@ -39,7 +39,7 @@ const [out] = await packager({
     !/^\/(main\.cjs$|preload\.cjs$|codex(?:\/|$)|node_modules(?:\/smol-toml(?:\/.*)?)?$|app\.ico$|package\.json$|dist(?:\/|$))/.test(
       file.replaceAll('\\', '/'),
     ),
-  win32metadata: { CompanyName: 'PHM', ProductName: product, FileDescription: product },
+  win32metadata: { CompanyName: 'Deskfolk', ProductName: product, FileDescription: product },
 })
 const cli = path.join(
   'tools',
@@ -79,13 +79,13 @@ for (const f of ['README.md', 'README.en.md', 'LICENSE']) fs.copyFileSync(f, pat
 const zip = String.raw`
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$target = Join-Path $PWD 'release\v0.2.4\PHM AI Studio-win32-x64'
-$archive = Join-Path $PWD 'release\v0.2.4\PHM-AI-Studio-Codex-win-x64.zip'
-$tempZip = Join-Path $PWD ('release\v0.2.4\'+[guid]::NewGuid().ToString()+'.zip')
+$target = Join-Path $PWD 'release\v0.3.0\Deskfolk-win32-x64'
+$archive = Join-Path $PWD 'release\v0.3.0\Deskfolk-Codex-win-x64.zip'
+$tempZip = Join-Path $PWD ('release\v0.3.0\'+[guid]::NewGuid().ToString()+'.zip')
 [IO.Compression.ZipFile]::CreateFromDirectory($target,$tempZip,[IO.Compression.CompressionLevel]::Fastest,$true)
 $z = [IO.Compression.ZipFile]::OpenRead($tempZip)
 try {
-  foreach($file in @('PHM AI Studio.exe','resources/app.asar','icudtl.dat','resources/codex-cli/bin/codex.exe','resources/codex-cli/codex-resources/codex-command-runner.exe')) {
+  foreach($file in @('Deskfolk.exe','resources/app.asar','icudtl.dat','resources/codex-cli/bin/codex.exe','resources/codex-cli/codex-resources/codex-command-runner.exe')) {
     if (-not ($z.Entries | Where-Object { $_.FullName.Replace('\','/').EndsWith('/'+$file) -and $_.Length -gt 0 })) { throw "Missing $file" }
   }
   Write-Output "Verified $($z.Entries.Count) entries"

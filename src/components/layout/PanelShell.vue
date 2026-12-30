@@ -10,13 +10,13 @@ const emit = defineEmits<{ close: [] }>()
 <template>
   <div class="shade" @mousedown.self="emit('close')">
     <aside
-      :class="{ wide: panel === 'staff' || panel === 'codex' }"
+      :class="{ wide: panel === 'town' || panel === 'staff' || panel === 'codex' }"
       role="dialog"
       :aria-label="panelTitles[panel]"
     >
       <div class="title">
         <div>
-          <small>PHM AI STUDIO　/　{{ live ? '本机 Codex' : '模拟演示' }}</small>
+          <small>DESKFOLK　/　{{ live ? '本机 Codex' : '模拟演示' }}</small>
           <h2>{{ panelTitles[panel] }}</h2>
         </div>
         <button @click="emit('close')" title="关闭"><X /></button>
