@@ -1,5 +1,7 @@
 # PHM AI Studio · 数字员工工作室
 
+**简体中文** · [English](./README.en.md)
+
 在一间能走进去的 3D 办公室里跟进研发任务。点工位看最近的输出，走到员工身边查看执行记录，或在主管席打开本机 Codex 会话。
 
 **Windows x64** · **Vue 3** · **Three.js** · **Electron** · [MIT](LICENSE)

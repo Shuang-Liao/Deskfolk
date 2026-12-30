@@ -75,7 +75,7 @@ fs.writeFileSync(
   path.join(out, 'Studio-Licenses.txt'),
   notices.map((n) => n + '\n' + fs.readFileSync('node_modules/' + n + '/LICENSE', 'utf8')).join('\n\n'),
 )
-for (const f of ['README.md', 'LICENSE']) fs.copyFileSync(f, path.join(out, f))
+for (const f of ['README.md', 'README.en.md', 'LICENSE']) fs.copyFileSync(f, path.join(out, f))
 const zip = String.raw`
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
