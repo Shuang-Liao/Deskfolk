@@ -9,6 +9,8 @@ preview/
 .codex/
 !examples/workspace/.codex/
 *.sqlite*
+studio.db
+studio.db-*
 *.jsonl
 *.pem
 *.key

@@ -4,7 +4,7 @@ import { defaults } from '../../utils/team'
 import { roster } from '../../constants/people'
 import type { Person } from '../../types/person'
 
-const props = defineProps<{ person: Person; index: number }>()
+const props = defineProps<{ person: Person; index: number; saving: boolean }>()
 const emit = defineEmits<{ save: [person: Person] }>()
 const edit = ref({ ...props.person })
 </script>
@@ -23,9 +23,9 @@ const edit = ref({ ...props.person })
   <button
     class="primary"
     @click="emit('save', edit)"
-    :disabled="!edit.name.trim() || !edit.role.trim()"
+    :disabled="saving || !edit.name.trim() || !edit.role.trim()"
   >
     保存资料
   </button>
-  <button class="outline" @click="edit = defaults()[index]">恢复默认资料</button>
+  <button class="outline" :disabled="saving" @click="edit = defaults()[index]">恢复默认资料</button>
 </template>

@@ -12,7 +12,7 @@ function locate() {
     paths.push(
       path.resolve(
         __dirname,
-        '../tools/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe',
+        '../../tools/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe',
       ),
     )
   if (fs.existsSync(paths[0])) return paths[0]

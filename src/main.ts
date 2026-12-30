@@ -1,4 +1,22 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import { openStorage } from './services/storage'
+import { storageKey } from './composables/useStorage'
 import './style.css'
-createApp(App).mount('#app')
+
+async function start() {
+  const storage = await openStorage()
+  createApp(App).provide(storageKey, storage).mount('#app')
+}
+
+start().catch((error) => {
+  console.error(error)
+  const root = document.getElementById('app')!
+  const retry = document.createElement('button')
+  retry.textContent = '重试'
+  retry.onclick = () => location.reload()
+  root.replaceChildren(
+    '工作室启动失败，请检查本机存储。' + (error instanceof Error ? error.message : String(error)),
+    retry,
+  )
+})

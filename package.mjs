@@ -36,7 +36,7 @@ const [out] = await packager({
   ignore: (file) =>
     !!file &&
     file !== '/' &&
-    !/^\/(main\.cjs$|preload\.cjs$|codex(?:\/|$)|node_modules(?:\/smol-toml(?:\/.*)?)?$|app\.ico$|package\.json$|dist(?:\/|$))/.test(
+    !/^\/(electron(?:\/|$)|node_modules(?:\/smol-toml(?:\/.*)?)?$|app\.ico$|package\.json$|dist(?:\/|$))/.test(
       file.replaceAll('\\', '/'),
     ),
   win32metadata: { CompanyName: 'Deskfolk', ProductName: product, FileDescription: product },

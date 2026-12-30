@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import TownPanel from '../components/panels/TownPanel.vue'
-import { town, record, events, advanceProject, observeTurn } from '../composables/town'
+import { useTownStorage, town, record, events, advanceProject, observeTurn } from '../composables/town'
 import { computed, useTemplateRef, onMounted, onBeforeUnmount, watch } from 'vue'
 import StudioHeader from '../components/layout/StudioHeader.vue'
 import PanelShell from '../components/layout/PanelShell.vue'
@@ -28,7 +28,8 @@ const { live, screens, task } = useLive()
 
 const scene = useTemplateRef<InstanceType<typeof StudioScene>>('scene')
 const { message, toast } = useToast()
-const { team, saveMember } = useTeam()
+useTownStorage()
+const { team, saving, saveMember } = useTeam()
 const { visiting, panel, selected, show, open } = usePanel((visible) => scene.value?.pause(visible))
 const { demo, note, feedback, reset, advance, back, supplement, toggleMeeting } = useDemoTask(
   team,
@@ -109,12 +110,13 @@ const progress = computed(() => {
   return [status, demo.title, demo.stage.label, demo.stage.description].join(' · ')
 })
 
-function save(draft: Person) {
-  const result = saveMember(selected.value, draft)
+async function save(draft: Person) {
+  const index = selected.value
+  const result = await saveMember(index, draft)
   if (!result) return
-  if (result.styleChanged) scene.value?.replace(selected.value, draft.style)
+  if (result.styleChanged) scene.value?.replace(index, team.value[index].style)
   toast(result.persisted ? '已保存在本机' : '本次有效，未能保存到本机')
-  show('person')
+  if (panel.value === 'edit' && selected.value === index) show('person')
 }
 
 function go(index: number) {
@@ -152,6 +154,7 @@ function restartDemo() {
       :stations="stations"
       :demo="demo"
       :message="message"
+      @notify="toast"
       :panel-open="!!panel"
       @show="show"
       @open="open"
@@ -194,6 +197,7 @@ function restartDemo() {
         v-else-if="panel === 'edit'"
         :person="team[selected]"
         :index="selected"
+        :saving="saving"
         @save="save"
       />
       <TaskPanel

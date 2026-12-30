@@ -23,6 +23,7 @@ const emit = defineEmits<{
   show: [panel?: Panel]
   open: [index: number]
   locate: [index: number]
+  notify: [message: string]
   toggleMeeting: []
 }>()
 
@@ -51,7 +52,11 @@ const {
   portrait,
   react,
   replace,
-} = useScene(props, (index) => emit('open', index))
+} = useScene(
+  props,
+  (index) => emit('open', index),
+  (message) => emit('notify', message),
+)
 
 useKeyboard({
   panelOpen: () => props.panelOpen,

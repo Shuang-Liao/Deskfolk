@@ -1,5 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
-import { STAFF_COUNT } from '../constants/studio'
+import { createTown } from '../utils/town'
+import { useStorage } from './useStorage'
 import type { Task } from '../types/live'
 
 export const shop = [
@@ -35,43 +36,22 @@ export const events = [
     team: [0, 6, 4],
   },
 ]
-type Project = { title: string; team: number[]; stage: number; event: number }
-const initial = () => ({
-  coins: 30,
-  demo: 0,
-  real: 0,
-  bugs: 0,
-  streak: 0,
-  best: 0,
-  day: 0,
-  owned: [] as number[],
-  paid: [] as string[],
-  people: Array.from({ length: STAFF_COUNT }, () => ({ xp: 0, skills: [] as number[] })),
-  event: -1,
-  project: null as Project | null,
-  log: [] as string[],
-})
-const key = 'deskfolk-town-v1'
+export const town = reactive(createTown())
 export const saveError = ref(false)
-function load() {
-  try {
-    const data = JSON.parse(localStorage.getItem(key) || 'null')
-    if (data?.people?.length === STAFF_COUNT && Array.isArray(data.paid))
-      return data as ReturnType<typeof initial>
-  } catch {
-    saveError.value = true
-  }
-  return initial()
+
+export function useTownStorage() {
+  const { adapter, progress } = useStorage()
+  if (progress) Object.assign(town, structuredClone(progress))
+  // Store the bond and XP earned by a gesture in one transaction.
+  watch(town, async () => {
+    try {
+      await adapter.saveTown(JSON.parse(JSON.stringify(town)))
+      saveError.value = false
+    } catch {
+      saveError.value = true
+    }
+  })
 }
-export const town = reactive(load())
-watch(town, () => {
-  try {
-    localStorage.setItem(key, JSON.stringify(town))
-    saveError.value = false
-  } catch {
-    saveError.value = true
-  }
-})
 export const level = (i: number) => 1 + Math.floor(town.people[i].xp / 20)
 const titles = [
   '需求捕手',

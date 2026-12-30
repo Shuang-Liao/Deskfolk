@@ -8,6 +8,8 @@ Walk through a 3D office to see what your development team is working on. Click 
 
 ![Offline demo showing 12 desks, the boss’s office, a meeting room and a coffee bar](docs/office.png)
 
+[Quick start](#quick-start) · [Run your town](#run-your-town) · [Connect to local Codex](#connect-to-local-codex) · [Project architecture](#project-architecture) · [Storage and migration](#storage-and-migration) · [Development and testing](#development-and-testing)
+
 ## Quick start
 
 Use Windows x64 with Node.js 24 and npm 11. Run these commands in PowerShell.
@@ -19,6 +21,8 @@ npm.cmd ci
 npm.cmd run build
 npm.cmd start
 ```
+
+For a browser preview, install the root dependencies, run `npm.cmd run dev` and open the URL printed by Vite. The browser supports the offline demo, employee edits and display settings. Connecting to local Codex requires the desktop app.
 
 The app starts in **offline demo mode** on first launch. You can explore without a Codex account. The desktop interface is in Chinese, so the steps below include the labels you’ll see on screen.
 
@@ -42,7 +46,7 @@ Enter a simulated request or accept a random incident. Keyword-based assignments
 
 For real collaboration, select the supervisor, enable team collaboration and send the request. Delegation depends on local roles, permissions and Codex support and can use additional credits. Each successful locally initiated turn observed in the app earns 60 coins once. Opening history earns nothing.
 
-Version 0.3.0 uses a separate profile. Existing saves are not migrated automatically. Update both the file names and TOML name fields of custom roles to the deskfolk- prefix shown in the examples.
+Deskfolk 0.3.0 uses a separate desktop profile. It imports saves from the current profile or browser origin during initialization. It does not scan other PHM AI Studio profile directories. Update both the file names and TOML name fields of custom roles to the deskfolk- prefix shown in the examples.
 
 ## Connect to local Codex
 
@@ -59,13 +63,125 @@ The task panel lists recent sessions for the current account and selected direct
 
 > Live tasks use the selected project and your local Codex permissions. Before enabling writes, check the directory, instructions and commands. Interrupting a task does not undo changes. Studio remembers the mode, selected directory and session links. Codex manages sign-in and history. Check paths, commands and output before sharing screenshots.
 
+## Project architecture
+
+The browser preview and Electron desktop app share a Vue interface and a Three.js scene. [main.ts](src/main.ts) waits for storage, injects the adapter and initial data into Vue, then mounts [App.vue](src/App.vue). The root component renders [StudioView.vue](src/views/StudioView.vue), which composes the scene, toolbar and panels.
+
+```mermaid
+flowchart TD
+  Entry["index.html → src/main.ts"] --> Storage["openStorage()"]
+  Entry --> Root["App.vue → StudioView.vue"]
+  Root --> UI["components/"]
+  Root --> Logic["composables/"]
+  UI --> Logic
+  Logic --> Scene["useScene → scene/engine.ts → Three.js"]
+  Logic --> Data["useStorage → StorageAdapter"]
+  Storage -.-> Data
+  Data --> Web["Web · indexedDb.ts → IndexedDB"]
+  Data --> Preload["Electron · preload.cjs"]
+  Logic --> Live["useLive → services/codex.ts"]
+  Live --> Preload
+  Preload --> IPC["ipc/index.cjs"]
+  IPC --> Staff["repositories/employee.cjs"]
+  Staff --> DB[("studio.db")]
+  IPC --> Codex["codex/studio.cjs"]
+  Codex --> Sessions["repositories/session.cjs"]
+  Sessions --> DB
+  Codex --> RPC["rpc.cjs → Codex app-server"]
+```
+
+### Directory guide
+
+| Path | Responsibility |
+| --- | --- |
+| [index.html](index.html), [src/main.ts](src/main.ts), [src/App.vue](src/App.vue) | Page container, startup, dependency injection and root component. [style.css](src/style.css) defines global styles. |
+| [src/views/](src/views) | `StudioView` coordinates panels, selected employees, task actions, navigation and notifications. |
+| [src/components/](src/components) | `layout/` contains the header, toolbar and panel shell. `scene/` holds the canvas and controls. `staff/` provides the roster, details and editor. `task/` covers demo tasks, `settings/` covers preferences and help, and `panels/` contains the town, café and Codex panels. |
+| [src/composables/](src/composables) | Vue state, interactions and lifecycle management. See the table below. |
+| [src/scene/](src/scene) | `engine.ts` assembles the world and manages animation and disposal. `renderer.ts` handles lighting, quality and sizing. `camera.ts`, `controls.ts` and `layout.ts` handle viewpoints, movement, collisions and coordinates. |
+| [src/scene/models/](src/scene/models), [helpers/](src/scene/helpers) | Room, desk, furniture and character models, plus geometry, materials, textures, signage and screen drawing. |
+| [src/services/](src/services) | `storage/` selects the adapter, imports legacy values and implements IndexedDB. `codex.ts` wraps desktop commands and state subscriptions. |
+| [src/types/](src/types), [constants/](src/constants), [utils/](src/utils) | Shared types, role and demo constants, employee validation, workstation status and session display helpers. |
+| [electron/main.cjs](electron/main.cjs), [preload.cjs](electron/preload.cjs), [ipc/](electron/ipc) | The main process creates the window, opens SQLite and handles approvals. The sandboxed preload exposes specific methods. IPC handlers check the calling window, main frame and page URL. |
+| [electron/database/](electron/database), [repositories/](electron/repositories) | SQLite connections, transactions and schema upgrades. `employee.cjs` handles employees, assignments, preferences and town progress. `session.cjs` manages projects, session links and the last selection. |
+| [electron/codex/](electron/codex) | `studio.cjs` validates projects and coordinates roles, tasks, sessions and events. `rpc.cjs` locates the CLI and communicates with `codex app-server` over standard input and output. `terminal.cjs` checks the terminal and sandbox. |
+| [examples/workspace/](examples/workspace), [tools/](tools) | Sample project with 12 read-only role profiles and a separate npm dependency directory for the Codex CLI. |
+| [tests/](tests), [docs/](docs) | Storage, bridge and desktop interaction tests, plus README screenshots. |
+| [package.json](package.json), [vite.config.ts](vite.config.ts), [tsconfig.json](tsconfig.json), [package.mjs](package.mjs) | Scripts, dependencies, frontend and type configuration. Desktop packaging collects `dist/`, `electron/`, the icon, runtime dependencies and CLI under `release/`. |
+
+### UI data flow
+
+| Modules | Responsibilities |
+| --- | --- |
+| `useTeam`, `useStorage` | Load employees in desk order and save edits by employee ID. `usePreferences` in the storage composable handles preference writes. |
+| `town.ts`, `StaffInteraction` | Manage cooperative projects, coins, skills, decorations and daily bonds. `useTownStorage` restores progress and watches for changes. |
+| `useDemoTask` | Track demo tasks from publication through testing, review, rework and acceptance, along with meetings. A demo reset preserves employees and settings. |
+| `useStudioMode`, `useLive` | Manage mode changes and the subscription lifecycle. Share connection state, the active thread, subtasks and desk displays. |
+| `useScene`, `useKeyboard` | Sync employees, tasks and screen content to `createWorld()`. Handle the camera, quality, navigation and shortcuts. |
+| `usePanel`, `useToast` | Control panels, selected desks, scene pausing and transient notifications. |
+
+**Employee edits** travel from a save event in `StaffEditor` through `StudioView` and `useTeam.saveMember` to the adapter’s `updateEmployee` method. Changing an appearance replaces only that desk’s character. Editing a demo role leaves Codex role profiles intact.
+
+**Live tasks** go from `CodexPanel` through `useLive` to the desktop bridge. The main process checks the project and permissions before calling local Codex over RPC. Updates arrive over `deskfolk:state`. The `buildScreens` and `getStations` helpers convert them to monitor content and desk status. The browser preview runs the demo only.
+
+## Storage and migration
+
+[Storage initialization](src/services/storage/index.ts) detects the preload bridge. Components and composables use the same [StorageAdapter](src/types/storage.ts) in both environments.
+
+| Runtime | Selection | Data location |
+| --- | --- | --- |
+| Browser via Vite | Web page without the desktop bridge | [Native IndexedDB](src/services/storage/indexedDb.ts) database `deskfolk`, scoped to the browser profile and web origin. |
+| Electron in development or packaged | `window.studio.storage` is present | [Preload](electron/preload.cjs) → IPC → built-in `node:sqlite` in the main process. The file is `app.getPath('userData')/studio.db`. |
+
+**The two stores do not sync.** Changing the browser, hostname or port can show a different dataset. Clearing site data removes the corresponding browser storage. The web app uses the IndexedDB API independently of the browser’s underlying database engine. A missing desktop bridge or a SQLite failure produces an error and keeps desktop data in its original store.
+
+### Shared asynchronous API
+
+| Method | Behavior |
+| --- | --- |
+| `load()` | Return employees in desk order and their settings, or `null` for an empty database. |
+| `initialize(seed)` | Recheck inside a transaction and seed 12 employees, desk assignments and initial preferences once. If multiple tabs start together, the first committed data wins. |
+| `updateEmployee(id, person)` | Update one employee’s name, demo role and appearance by stable ID, preserving the desk assignment. |
+| `saveTown(progress)` | Save town progress, including employee bonds and interaction rewards, in a single transaction. |
+| `setPreference(key, value)` | Save a boolean for `live` (Codex mode), `tags` (desk labels) or `high` (high-quality rendering). Without a saved quality setting, the renderer picks a device-dependent default. |
+
+Use `useStorage()` to obtain the initialized adapter. If saving fails, the UI warns that the change lasts only for the current session. When extending persistence, update the contract, both implementations, migrations and tests together.
+
+### Data model and boundaries
+
+| Data | IndexedDB | SQLite |
+| --- | --- | --- |
+| Employees and desks | `employees` has an `id` primary key and a unique `slot` index. | `employees` stores profiles. `workstations.employee_id` uniquely references an employee. Desk slots range from 0 to 11. |
+| Mode and display settings | `preferences` by key | `preferences` by key |
+| Town progress and employee bonds | `town` stores one snapshot. | `town_progress` stores the same snapshot as JSON. |
+| Projects and session selection | Local task dispatch is unavailable in the browser. | `projects` stores paths. `codex_sessions` retains the latest 200 Studio-created session links with their slots and write flags. `studio_selection` records the current project and watched thread. |
+| Schema versions | Database version and `onupgradeneeded` | `schema_migrations` tracks applied [SQL migrations](electron/database/migrations). Foreign keys and WAL are enabled. |
+
+Watching an external thread does not grant ownership. The main process manages projects and permission records. The renderer has no general SQL interface. Codex manages sign-in and full conversation history. Basic demo tasks, meetings and demo logs stay in memory. Cooperative projects and handoff records persist with the town.
+
+### Upgrading from an earlier version
+
+1. On an empty database, [the importer](src/services/storage/legacy.ts) reads the current environment’s `deskfolk-team` (falling back to `phm-team`) and `studio-live` keys from `localStorage`. It imports town progress from `deskfolk-town-v1` and bonds from `studio-bond-v1-<slot>`. With no legacy data, Studio uses the default team and offline mode.
+2. On the first initialization of desktop session selection, the main process reads `codex-studio.json` from the user data directory. An explicit `watchId: null` preserves a decision to stop watching. If the field is absent, Studio looks for the latest linked session in the same project.
+3. After successful migration, Studio uses the new databases and leaves the old keys and file intact. An import failure rolls back its transaction. If startup reports malformed legacy data, back up and correct the indicated data before restarting.
+
+### Verify persistence
+
+- **Browser** — Run `npm.cmd run dev`, rename an employee, press **H** to toggle desk labels and reload the same URL. Both changes should persist. In browser developer tools, open **Application → IndexedDB → deskfolk** and inspect `employees` and `preferences`.
+- **Desktop** — Save different values in the desktop app and restart it to check that they return. The main process writes `startup.log` and `studio.db` in the same user data directory. Fully quit the app before inspecting the database offline.
+- **Isolation** — Reload the original browser URL. The browser should still show the name saved there. Retained `localStorage` values cannot overwrite the new database.
+
 ## Development and testing
 
 | Command | Purpose |
 | --- | --- |
 | `npm.cmd run dev` | Run the offline scene in a browser with Vite. |
+| `npm.cmd run test:storage` | Check SQLite, Electron IPC, IndexedDB, migration and concurrent initialization with temporary profiles. No build is required. |
+| `npm.cmd run test:town` | Check rewards, interactions and save restoration. The desktop portion requires an existing renderer build. |
 | `npm.cmd run test:bridge` | Test session handling, permissions, terminal checks and role profiles with simulated events. |
 | `npm.cmd test` | After building, run Electron interaction tests with a temporary user profile. |
 | `npm.cmd run package` | After installing the tools dependencies, build the Windows x64 app and ZIP archive under `release/`. |
 
-[Three.js](src/scene/engine.ts) renders the office and its characters. The [Vue interface](src/views/StudioView.vue) communicates with the [local Codex bridge](codex/studio.cjs) through the [Electron main process](main.cjs). This repository includes the source code and sample configuration. Third-party dependencies retain their own licenses.
+Storage tests use Node.js 24, the Electron installation in this project and a local Chrome installation. For Edge, set `$env:DESKFOLK_BROWSER = 'msedge'` in PowerShell first. The tests use isolated data and require no Codex login.
+
+This repository includes the source code and sample configuration. Third-party dependencies retain their own licenses.

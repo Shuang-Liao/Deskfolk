@@ -2,9 +2,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { town } from './town'
 import { OFFICE } from '../constants/studio'
 import { createWorld } from '../scene/engine'
+import { usePreferences } from './useStorage'
 import { useLive } from './useLive'
 import type { Person } from '../types/person'
-import type { Gesture, DemoTask, Workstation } from '../types/studio'
+import type { Gesture, DemoTask, Workstation, Notify } from '../types/studio'
 
 interface SceneData {
   team: Person[]
@@ -12,17 +13,24 @@ interface SceneData {
   demo: DemoTask
 }
 
-export function useScene(data: SceneData, open: (index: number) => void) {
+export function useScene(data: SceneData, open: (index: number) => void, notify: Notify) {
+  const { preferences, savePreference } = usePreferences(notify)
   const { live, screens, task } = useLive()
   const canvas = ref<HTMLCanvasElement>()
   const labels: HTMLElement[] = []
   const portrait = ref(false)
   const fp = ref(false)
-  const tags = ref(true)
+  const tags = computed({
+    get: () => preferences.tags ?? true,
+    set: (value) => savePreference('tags', value),
+  })
   const ready = ref(false)
   const error = ref('')
   const software = ref(false)
-  const high = ref(true)
+  const high = computed({
+    get: () => preferences.high ?? !software.value,
+    set: (value) => savePreference('high', value),
+  })
   const locked = ref(false)
   const near = ref(-1)
   const hint = ref(-1)
@@ -84,7 +92,7 @@ export function useScene(data: SceneData, open: (index: number) => void) {
       world = createWorld(canvas.value, data.team, labels, (index) => (near.value = index), open)
       world.decorate(town.owned)
       software.value = world.software
-      high.value = !world.software
+      world.quality(high.value)
       sync()
       readyFrame = requestAnimationFrame(() => (ready.value = true))
     } catch (e) {
