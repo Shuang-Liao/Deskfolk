@@ -53,4 +53,4 @@ npm.cmd start
 | `npm.cmd test` | 构建后运行 Electron 交互测试，使用临时用户目录 |
 | `npm.cmd run package` | 先安装 tools 依赖，再生成 Windows x64 程序与 ZIP，输出到 release 目录 |
 
-场景和人物由 [Three.js 代码](src/engine.ts)绘制。[Vue 界面](src/App.vue)通过 [Electron 主进程](main.cjs)与[本地 Codex 桥接模块](codex/studio.cjs)通信。仓库提供源码和演示配置，第三方依赖保留各自的许可证。
+场景和人物由 [Three.js 代码](src/engine.ts)绘制。[Vue 界面](src/views/StudioView.vue)通过 [Electron 主进程](main.cjs)与[本地 Codex 桥接模块](codex/studio.cjs)通信。仓库提供源码和演示配置，第三方依赖保留各自的许可证。

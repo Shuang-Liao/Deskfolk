@@ -12,7 +12,7 @@ import {
   Monitor,
   ArrowDown,
 } from 'lucide-vue-next'
-import { roster, type Person } from './people'
+import { roster, type Person } from '../../people'
 import {
   state,
   run,
@@ -27,7 +27,7 @@ import {
   published,
   child,
   clockAt,
-} from './live'
+} from '../../live'
 const props = defineProps<{ team: Person[] }>()
 const emit = defineEmits<{ locate: [i: number] }>()
 const label = (i: number) =>

@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { BriefcaseBusiness, Presentation, Coffee } from 'lucide-vue-next'
+import { useScene } from '../../composables/useScene'
+import { useKeyboard } from '../../composables/useKeyboard'
+import { MEETING_ROOM, STAFF_COUNT } from '../../constants/studio'
+import { live, screens } from '../../live'
+import type { Person } from '../../people'
+import type { DemoTask, Panel, Workstation } from '../../types/studio'
+import StudioToolbar from '../layout/StudioToolbar.vue'
+import SceneSummary from './SceneSummary.vue'
+import SceneControls from './SceneControls.vue'
+
+const props = defineProps<{
+  team: Person[]
+  stations: Workstation[]
+  demo: DemoTask
+  message: string
+  panelOpen: boolean
+}>()
+const emit = defineEmits<{
+  show: [panel?: Panel]
+  open: [index: number]
+  locate: [index: number]
+  toggleMeeting: []
+}>()
+
+const spotIcons = [BriefcaseBusiness, Presentation, Coffee]
+const {
+  canvas,
+  labels,
+  fp,
+  tags,
+  ready,
+  error,
+  software,
+  high,
+  locked,
+  near,
+  hint,
+  title,
+  current,
+  mode,
+  locate,
+  pause,
+  zoom,
+  overview,
+  focus,
+  replace,
+} = useScene(props, (index) => emit('open', index))
+
+useKeyboard({
+  panelOpen: () => props.panelOpen,
+  firstPerson: () => fp.value,
+  locked: () => locked.value,
+  show: (panel) => emit('show', panel),
+  mode,
+  interact: () => emit('open', near.value),
+  meeting: () => (live.value ? emit('locate', MEETING_ROOM) : emit('show', 'meeting')),
+  toggleTags: () => (tags.value = !tags.value),
+})
+
+defineExpose({ fp, tags, software, high, mode, locate, pause, focus, overview, replace })
+</script>
+
+<template>
+  <section class="stage">
+    <canvas ref="canvas"></canvas>
+    <div v-if="!ready" class="load">{{ error || '正在布置工作室…' }}</div>
+    <div v-show="!fp && ready" class="labels">
+      <button
+        v-for="(station, i) in stations"
+        :key="i"
+        :ref="
+          (el) => {
+            if (el) labels[i] = el as HTMLElement
+          }
+        "
+        v-show="station.status !== '会议中' && (tags || i === current || i === hint)"
+        class="pin"
+        :class="{
+          place: i >= STAFF_COUNT,
+          assigned: live && i < STAFF_COUNT && !!screens[i]?.id,
+          problem: live && ['有工具失败', '失败', '未确认', '已中断'].includes(station.status),
+          active: live ? screens[i]?.status === '工作中' : i === current && demo.phase !== 4,
+        }"
+        :title="
+          i < STAFF_COUNT
+            ? station.name + ' · ' + station.role + ' · ' + station.status
+            : station.role
+        "
+        @click="emit('open', i)"
+        @mouseenter="hint = i"
+        @mouseleave="hint = -1"
+      >
+        <component v-if="i >= STAFF_COUNT" :is="spotIcons[i - STAFF_COUNT]" /><i v-else />{{
+          station.name
+        }}
+        <span v-if="i < STAFF_COUNT" class="pinRole">{{ station.role }}</span>
+        <small v-if="live && screens[i]?.output && i === hint" class="realHover"
+          >{{ station.status }} · {{ screens[i].kind }} · {{ screens[i].output.slice(-88) }}</small
+        >
+        <small v-else-if="i === hint && i < STAFF_COUNT">{{ station.status }}</small>
+      </button>
+    </div>
+    <SceneSummary
+      :fp="fp"
+      :stations="stations"
+      :meeting="demo.meeting"
+      :phase="demo.phase"
+      :title="title"
+      @show="emit('show', $event)"
+    />
+    <SceneControls
+      :fp="fp"
+      :near="near"
+      :stations="stations"
+      :message="message"
+      v-model:tags="tags"
+      @zoom="zoom"
+      @overview="overview"
+    />
+    <StudioToolbar
+      :fp="fp"
+      :locked="locked"
+      :phase="demo.phase"
+      :meeting="demo.meeting"
+      @show="emit('show', $event)"
+      @locate="emit('locate', $event)"
+      @toggle-meeting="emit('toggleMeeting')"
+      @explore="mode(true)"
+    />
+  </section>
+</template>
