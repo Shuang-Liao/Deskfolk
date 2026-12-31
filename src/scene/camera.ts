@@ -1,11 +1,14 @@
 import * as T from 'three'
-import { STAFF_COUNT } from '../constants/studio'
-import { points } from './layout'
+import type { Layout } from './layout'
 
-export function createCamera(labels: HTMLElement[], invalidate: () => void) {
-  const map = new T.OrthographicCamera(-15, 15, 10, -10, 0.1, 160)
+export function createCamera(
+  { points, count, extension }: Layout,
+  labels: HTMLElement[],
+  invalidate: () => void,
+) {
+  const map = new T.OrthographicCamera(-15, 15, 10, -10, 0.1, 160 + extension * 2)
   const eye = new T.PerspectiveCamera(64, 1, 0.045, 70)
-  const target = new T.Vector3(0, 1.44, 0)
+  const target = new T.Vector3(0, 1.44, extension / 2)
   let width = 1,
     height = 1,
     aspect = 1
@@ -16,8 +19,8 @@ export function createCamera(labels: HTMLElement[], invalidate: () => void) {
   const point = new T.Vector3()
   function positionMap() {
     // Frame the cutaway including the skyline, with space for the toolbar.
-    const w = 26.8 * Math.abs(Math.cos(bearing)) + 14.5 * Math.abs(Math.sin(bearing))
-    const d = 26.6 * Math.abs(Math.sin(bearing)) + 14.5 * Math.abs(Math.cos(bearing))
+    const w = 26.8 * Math.abs(Math.cos(bearing)) + (14.5 + extension) * Math.abs(Math.sin(bearing))
+    const d = 26.6 * Math.abs(Math.sin(bearing)) + (14.5 + extension) * Math.abs(Math.cos(bearing))
     const hh =
       Math.max((w + 1.1) / aspect, (d * Math.sin(elev) + 6.25 * Math.cos(elev)) * 1.08) / (2 * zoom)
     map.left = -hh * aspect
@@ -26,15 +29,13 @@ export function createCamera(labels: HTMLElement[], invalidate: () => void) {
     map.bottom = -hh
     map.position
       .set(Math.sin(bearing) * Math.cos(elev), Math.sin(elev), Math.cos(bearing) * Math.cos(elev))
-      .multiplyScalar(55)
+      .multiplyScalar(55 + extension)
       .add(target)
     map.lookAt(target)
     map.updateProjectionMatrix()
     map.updateMatrixWorld()
     points.forEach((p, i) => {
-      point
-        .set(p.x, i < STAFF_COUNT ? 3.09 : 2.85, p.z + (i < STAFF_COUNT ? -0.69 : 0.18))
-        .project(map)
+      point.set(p.x, i < count ? 3.09 : 2.85, p.z + (i < count ? -0.69 : 0.18)).project(map)
       labels[i].style.left = (point.x + 1) * 50 + '%'
       labels[i].style.top = (1 - point.y) * 50 + '%'
       labels[i].style.visibility =
@@ -54,7 +55,7 @@ export function createCamera(labels: HTMLElement[], invalidate: () => void) {
   function focus(i: number) {
     const p = points[i]
     target.set(p.x - 1.12, 1.72, p.z + 0.54)
-    zoom = 2.48
+    zoom = 2.48 + extension / 14
     bearing = -0.21
     elev = 0.69
     positionMap()
@@ -63,7 +64,7 @@ export function createCamera(labels: HTMLElement[], invalidate: () => void) {
     zoom = 1
     bearing = 0.114
     elev = 0.628
-    target.set(0, 1.44, 0)
+    target.set(0, 1.44, extension / 2)
     positionMap()
   }
   function changeZoom(delta: number) {
@@ -77,7 +78,11 @@ export function createCamera(labels: HTMLElement[], invalidate: () => void) {
         c = Math.cos(bearing),
         s = Math.sin(bearing)
       target.x = T.MathUtils.clamp(target.x - scale * (x * c + (y * s) / Math.sin(elev)), -12, 12)
-      target.z = T.MathUtils.clamp(target.z + scale * (x * s - (y * c) / Math.sin(elev)), -6, 6)
+      target.z = T.MathUtils.clamp(
+        target.z + scale * (x * s - (y * c) / Math.sin(elev)),
+        -6,
+        6 + extension,
+      )
     } else {
       bearing = T.MathUtils.clamp(bearing - x * 0.005, -1.19, 1.19)
       elev = T.MathUtils.clamp(elev + y * 0.004, 0.24, 1.23)

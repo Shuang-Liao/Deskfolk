@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, screen, dialog } = require('electron')
+const { app, BrowserWindow, Menu, screen, dialog, safeStorage } = require('electron')
 const { Studio } = require('./codex/studio.cjs')
 const { openDatabase } = require('./database/index.cjs')
 const { registerIpc } = require('./ipc/index.cjs')
@@ -10,9 +10,8 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else
   app
     .whenReady()
-    .then(() => {
-      const version =
-        'Deskfolk ' + app.getVersion() + ' · Electron ' + process.versions.electron
+    .then(async () => {
+      const version = 'Deskfolk ' + app.getVersion() + ' · Electron ' + process.versions.electron
       console.info(version)
       fs.mkdirSync(app.getPath('userData'), { recursive: true })
       fs.appendFileSync(
@@ -34,6 +33,8 @@ else
         icon: path.join(__dirname, '..', 'app.ico'),
         webPreferences: {
           preload: path.join(__dirname, 'preload.cjs'),
+          backgroundThrottling: app.isPackaged || !process.argv.includes('--deskfolk-test-hidden'),
+          additionalArguments: process.argv.includes('--deskfolk-demo') ? ['--deskfolk-demo'] : [],
           nodeIntegration: false,
           contextIsolation: true,
           sandbox: true,
@@ -48,8 +49,19 @@ else
       })
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       win.webContents.on('will-navigate', (e) => e.preventDefault())
-      win.once('ready-to-show', () => win.show())
-      const home = path.join(__dirname, '..', 'dist/index.html')
+      if (app.isPackaged || !process.argv.includes('--deskfolk-test-hidden'))
+        win.once('ready-to-show', () => win.show())
+      let home = path.join(__dirname, '..', 'dist/index.html')
+      if (!app.isPackaged && process.argv.includes('--deskfolk-dev')) {
+        const { createServer } = await import('vite')
+        const server = await createServer({
+          root: path.join(__dirname, '..'),
+          server: { host: '127.0.0.1', port: 0, hmr: false, open: false },
+        })
+        await server.listen()
+        app.once('will-quit', () => server.close())
+        home = new URL('http://127.0.0.1:' + server.httpServer.address().port + '/')
+      }
       const studio = new Studio({
         sessions: database.sessions,
         watchId: process.argv.find((s) => s.startsWith('--watch-thread='))?.split('=')[1],
@@ -79,10 +91,40 @@ else
           return response === 1
         },
       })
-      const unregister = registerIpc(win, home, studio, database.storage)
+      const workspace = process.argv.includes('--deskfolk-demo')
+        ? null
+        : require('./workspace/index.cjs').workspace({
+            db: database.db,
+            root: app.getPath('userData'),
+            ccDirectory:
+              !app.isPackaged && process.argv.includes('--deskfolk-test-hidden')
+                ? process.env.DESKFOLK_TEST_CC_DIR
+                : undefined,
+            storage: safeStorage,
+            publish: (event) => {
+              if (!win.isDestroyed()) win.webContents.send('deskfolk:workspace:event', event)
+            },
+            pick: async () => {
+              const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
+              return r.canceled ? null : r.filePaths[0]
+            },
+            confirm: async (message, detail) => {
+              if (win.isDestroyed()) return false
+              const result = await dialog.showMessageBox(win, {
+                type: 'question',
+                message,
+                detail,
+                buttons: ['取消', '仅本次允许'],
+                defaultId: 0,
+                cancelId: 0,
+              })
+              return result.response === 1
+            },
+          })
+      const unregister = registerIpc(win, home, studio, database.storage, workspace)
       win.on('close', (e) => {
         if (
-          studio.busy &&
+          (studio.busy || workspace?.busy) &&
           dialog.showMessageBoxSync(win, {
             type: 'warning',
             title: '任务仍在运行',
@@ -95,12 +137,18 @@ else
           e.preventDefault()
       })
       win.on('closed', () => {
+        workspace?.close()
         studio.stop()
         unregister()
       })
-      return win.loadFile(home)
+      return home instanceof URL ? win.loadURL(home.href) : win.loadFile(home)
     })
     .catch((error) => {
+      if (!app.isPackaged && process.argv.includes('--deskfolk-dev')) {
+        console.error(error)
+        app.exit(1)
+        return
+      }
       dialog.showErrorBox('工作室启动失败', '请检查本机数据库和旧配置文件。\n' + error.message)
       app.quit()
     })

@@ -1,5 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('studio', {
+  workspace: process.argv.includes('--deskfolk-demo')
+    ? undefined
+    : {
+        call: (op, data) => ipcRenderer.invoke('deskfolk:workspace', op, data),
+        subscribe: (fn) => {
+          const handler = (_, event) => fn(event)
+          ipcRenderer.on('deskfolk:workspace:event', handler)
+          return () => ipcRenderer.removeListener('deskfolk:workspace:event', handler)
+        },
+      },
   storage: {
     load: () => ipcRenderer.invoke('deskfolk:storage:load'),
     initialize: (seed) => ipcRenderer.invoke('deskfolk:storage:initialize', seed),

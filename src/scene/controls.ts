@@ -1,8 +1,9 @@
 import * as T from 'three'
 import type { StudioCamera } from './camera'
-import { arrivalAt, points, type Obstacle } from './layout'
+import { arrivalAt, type Layout, type Obstacle } from './layout'
 
 interface ControlOptions {
+  layout: Layout
   canvas: HTMLCanvasElement
   camera: StudioCamera
   expanded: () => boolean
@@ -16,6 +17,7 @@ interface ControlOptions {
 export function createControls({
   canvas,
   camera,
+  layout,
   expanded,
   blocks,
   avatar,
@@ -23,6 +25,7 @@ export function createControls({
   onNear,
   select,
 }: ControlOptions) {
+  const { points, extension } = layout
   let first = false,
     paused = false
   let drag = false,
@@ -56,7 +59,7 @@ export function createControls({
     pitch = T.MathUtils.clamp(pitch - y * 0.0026, -1.23, 1.2)
   }
   function locate(i: number) {
-    const destination = arrivalAt(i)
+    const destination = arrivalAt(i, layout)
     player.set(destination.x, 0, destination.z)
     azimuth = destination.yaw
     pitch = destination.pitch
@@ -131,7 +134,8 @@ export function createControls({
   function free(x: number, z: number) {
     return (
       Math.abs(x) < 12.67 &&
-      (Math.abs(z) < 6.31 || (expanded() && Math.abs(x)<5.5 && z>=6.3 && z<9.8)) &&
+      ((z > -6.31 && z < 6.31 + extension) ||
+        (expanded() && Math.abs(x) < 5.5 && z >= 6.3 + extension && z < 9.8 + extension)) &&
       !blocks.some(
         ([l, r, b, t]) => x > l - 0.247 && x < r + 0.247 && z > b - 0.247 && z < t + 0.247,
       )
@@ -180,7 +184,10 @@ export function createControls({
     },
     pause(flag: boolean) {
       paused = flag
-      if (flag) unlock()
+      if (flag) {
+        drag = false
+        unlock()
+      }
     },
     dispose() {
       unlock()

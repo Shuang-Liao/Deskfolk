@@ -5,7 +5,15 @@ import { mkdtempSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 const user = mkdtempSync(join(tmpdir(), 'studio-bond-'))
-const app = await electron.launch({ args: ['--user-data-dir=' + user, '.'] })
+const app = await electron.launch({
+  args: [
+    '--user-data-dir=' + user,
+    '.',
+    '--deskfolk-dev',
+    '--deskfolk-demo',
+    '--deskfolk-test-hidden',
+  ],
+})
 try {
   const w = await app.firstWindow()
   const errors = []

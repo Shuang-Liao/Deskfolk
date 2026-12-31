@@ -6,12 +6,23 @@ const { sessionRepository } = require('../repositories/session.cjs')
 
 function openDatabase(dataDir) {
   const db = new DatabaseSync(path.join(dataDir, 'studio.db'))
+  const backup = path.join(dataDir, 'studio-before-workspace.db')
   try {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000')
+    const initialized = db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
+      .get()
+    if (
+      initialized &&
+      db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v === 1 &&
+      !require('node:fs').existsSync(backup)
+    ) {
+      db.prepare('VACUUM INTO ?').run(backup)
+    }
     migrate(db)
     const sessions = sessionRepository(db)
     sessions.importLegacy(dataDir)
-    return { sessions, storage: employeeRepository(db), close: () => db.close() }
+    return { db, sessions, storage: employeeRepository(db), close: () => db.close() }
   } catch (error) {
     db.close()
     throw error

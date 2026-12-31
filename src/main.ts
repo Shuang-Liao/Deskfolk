@@ -5,8 +5,9 @@ import { storageKey } from './composables/useStorage'
 import './style.css'
 
 async function start() {
-  const storage = await openStorage()
-  createApp(App).provide(storageKey, storage).mount('#app')
+  const app = createApp(App)
+  if (!window.studio?.workspace) app.provide(storageKey, await openStorage())
+  app.mount('#app')
 }
 
 start().catch((error) => {

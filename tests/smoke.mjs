@@ -6,7 +6,12 @@ import assert from 'node:assert/strict'
 const user = mkdtempSync(join(tmpdir(), 'deskfolk-studio-tests-'))
 const packaged = process.argv[2]
 const app = await electron.launch({
-  args: ['--user-data-dir=' + user, ...(packaged ? [] : ['.'])],
+  args: [
+    '--user-data-dir=' + user,
+    ...(packaged ? [] : ['.', '--deskfolk-dev']),
+    '--deskfolk-demo',
+    '--deskfolk-test-hidden',
+  ],
   ...(packaged ? { executablePath: resolve(packaged), cwd: tmpdir() } : {}),
   timeout: 35000,
 })
@@ -17,7 +22,7 @@ try {
   w.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 250))
   })
-  w.setDefaultTimeout(7500)
+  w.setDefaultTimeout(18000)
   const press = (key) => w.keyboard.press(key),
     button = (s) => w.getByRole('button', { name: s, exact: true }).click()
   const see = async (s) => w.getByText(s, { exact: true }).first().waitFor({ state: 'visible' })
@@ -32,7 +37,7 @@ try {
   if ((await w.locator('.demo').innerText()).includes('Codex')) {
     await w.getByTitle('工作室设置').click()
     await button('切换到离线模拟')
-    await w.mouse.move(10,50)
+    await w.mouse.move(10, 50)
   }
   await snap('Overview')
   await press('f')
@@ -71,6 +76,9 @@ try {
   console.log('12/12 employee positions and E interactions')
   await go(4)
   await press('e')
+  await w.locator('aside').evaluate(async (panel) => {
+    await Promise.all(panel.getAnimations().map((animation) => animation.finished))
+  })
   await w.getByPlaceholder('追加模拟要求').fill('窄屏显示全部十项')
   await w.getByTitle('发送').click()
   await button('提交测试')

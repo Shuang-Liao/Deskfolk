@@ -8,7 +8,7 @@ import { createControls } from './controls'
 import { createSigns, updateDisplays, updateSigns } from './helpers/displays'
 import { group } from './helpers/geometry'
 import { shadow } from './helpers/textures'
-import { points } from './layout'
+import { layoutFor } from './layout'
 import { human } from './models/human'
 import { office } from './models/room'
 import { addLights, createRenderer } from './renderer'
@@ -19,9 +19,12 @@ export function createWorld(
   labels: HTMLElement[],
   onNear: (i: number) => void,
   select: (i: number) => void,
+  real = false,
 ) {
+  const layout = layoutFor(people.length)
+  const { points } = layout
   let dirty = true
-  const camera = createCamera(labels, () => {
+  const camera = createCamera(layout, labels, () => {
     dirty = true
   })
   const graphics = createRenderer(canvas, camera.resize)
@@ -29,8 +32,8 @@ export function createWorld(
   const scene = new T.Scene()
   addLights(scene)
   scene.userData.lowDetail = software
-  const { blocks, displays, shell, decorate, deck } = office(scene)
-  const signs = createSigns(shell)
+  const { blocks, displays, shell, decorate, deck } = office(scene, layout)
+  const signs = createSigns(shell, layout)
 
   let meetingNow = false
   const workers = people.map((p, i) => make(i, p.style))
@@ -53,6 +56,7 @@ export function createWorld(
   hoop.rotation.x = -Math.PI / 2
   halo.position.set(0, 0.034, 5.88)
   const controls = createControls({
+    layout,
     canvas,
     camera,
     expanded: () => deck.visible,
@@ -204,7 +208,7 @@ export function createWorld(
         h.root.rotation.y = atMeeting ? (index === 1 ? Math.PI / 2 : -Math.PI / 2) : 0
       })
       updateSigns(signs, people, states, title, screens)
-      updateDisplays(displays, people, states, title, screens)
+      updateDisplays(displays, people, states, title, real, screens)
       active = states.map((s, i) => (s === '工作中' || s === '模拟协作' ? i : -1))
       dirty = true
     },

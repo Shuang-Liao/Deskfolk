@@ -44,6 +44,20 @@ export interface Screen {
 }
 
 export interface CodexBridge {
+  workspace?: {
+    call: (op: string, data?: unknown) => Promise<{ value?: unknown; error?: string }>
+    subscribe: (
+      fn: (event: {
+        id: number
+        answer?: string
+        run?: import('../workspace/state').ToolRun
+        reply: number
+        progress?: string
+        started?: boolean
+        finished?: boolean
+      }) => void,
+    ) => () => void
+  }
   storage: StorageAdapter
   run: (op: string, args: unknown) => Promise<LiveState>
   listen: (publish: (state: LiveState) => void) => () => void

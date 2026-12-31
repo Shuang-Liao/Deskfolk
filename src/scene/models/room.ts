@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { boss, meeting, type Obstacle } from '../layout'
+import { boss, meeting, type Layout, type Obstacle } from '../layout'
 import { box, cyl, group, batch } from '../helpers/geometry'
 import { ink, white, wood, leg, mint, brass } from '../helpers/materials'
 import { surface, panel, sign } from '../helpers/textures'
@@ -13,13 +13,14 @@ const frame = '#245065',
 const rng = (seed: number) => () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 const rnd = rng(447)
-export function office(scene: T.Scene) {
+export function office(scene: T.Scene, layout: Layout) {
+  const e = layout.extension
   const blocks: Obstacle[] = []
   const obstacle = (x: number, z: number, w: number, d: number) =>
     blocks.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2])
   const base = group(scene)
-  box(base, rim, 0, -0.43, 0, 26.3, 0.75, 14.4, 0.31)
-  box(base, '#ec9455', 0, -0.175, 0, 26.22, 0.24, 14.27, 0.1)
+  box(base, rim, 0, -0.43, e / 2, 26.3, 0.75, 14.4 + e, 0.31)
+  box(base, '#ec9455', 0, -0.175, e / 2, 26.22, 0.24, 14.27 + e, 0.1)
   const floor = surface(2048, 1104, (v) => {
     for (let j = 0; j < 32; j++)
       for (let i = -1; i < 7; i++) {
@@ -36,7 +37,9 @@ export function office(scene: T.Scene) {
         }
       }
   })
-  box(base, new T.MeshStandardMaterial({ map: floor }), 0, -0.05, 0, 26, 0.1, 14)
+  floor.wrapT = T.RepeatWrapping
+  floor.repeat.y = 1 + e / 14
+  box(base, new T.MeshStandardMaterial({ map: floor }), 0, -0.05, e / 2, 26, 0.1, 14 + e)
   // A skyline texture fills the rear windows in both views.
   const sky = surface(3072, 550, (v) => {
     const g = v.createLinearGradient(0, 0, 0, 550)
@@ -85,8 +88,8 @@ export function office(scene: T.Scene) {
     for (let j = 0; j < 6; j++)
       box(base, wood, i * (2.99 + 0.148 * j), 2.54, -6.49, 0.081, 4.97, 0.25)
     box(base, wall, i * 12.95, 1.91, -3.48, 0.16, 3.82, 7)
-    box(base, frame, i * 12.95, 0.43, 3.5, 0.16, 0.86, 7)
-    box(base, wood, i * 12.95, 0.902, 3.5, 0.26, 0.1, 7.08)
+    box(base, frame, i * 12.95, 0.43, 3.5 + e / 2, 0.16, 0.86, 7 + e)
+    box(base, wood, i * 12.95, 0.902, 3.5 + e / 2, 0.26, 0.1, 7.08 + e)
     for (const z of [-6.9, -0.1]) box(base, frame, i * 12.92, 2.47, z, 0.23, 4.94, 0.22)
     for (const z of [-5.81, -1.84, 2.99]) {
       plant(base, i * 12.35, 0, z, 1.25)
@@ -219,15 +222,15 @@ export function office(scene: T.Scene) {
   }
   plant(base, 8.99, 1.46, 2.07, 0.65)
   for (const x of [-12.1, 12.1, -7.57, 7.57]) {
-    plant(base, x, 0, 6.11, 1.16)
-    obstacle(x, 6.11, 0.89, 0.89)
+    plant(base, x, 0, 6.11 + e, 1.16)
+    obstacle(x, 6.11 + e, 0.89, 0.89)
   }
   batch(base)
-  const displays = createDesks(scene, obstacle)
-  const { shell, frontWall } = createShell(scene)
+  const displays = createDesks(scene, layout, obstacle)
+  const { shell, frontWall } = createShell(scene, e)
   const garden = group(scene),
     library = group(scene, -12.47, 0, 0.78),
-    deck = group(scene)
+    deck = group(scene, 0, 0, e)
   for (const x of [-7, -5, -3.9, 3.9, 5, 7]) plant(garden, x, 0.97, -6.67, 0.78)
   for (const z of [-0.61, 0.61]) box(library, walnut, 0, 1.1, z, 0.58, 2.2, 0.08)
   for (let j = 0; j < 5; j++) {
@@ -267,16 +270,16 @@ export function office(scene: T.Scene) {
   return { blocks, displays, shell, decorate, deck }
 }
 
-function createShell(scene: T.Scene) {
+function createShell(scene: T.Scene, e: number) {
   const shell = group(scene)
-  box(shell, '#cfe3df', 0, 5.13, 0, 26, 0.14, 14)
+  box(shell, '#cfe3df', 0, 5.13, e / 2, 26, 0.14, 14 + e)
   for (const s of [-1, 1]) {
-    box(shell, '#d3e1df', s * 13.12, 2.54, 0, 0.14, 5.08, 14)
+    box(shell, '#d3e1df', s * 13.12, 2.54, e / 2, 0.14, 5.08, 14 + e)
     for (let j = -5; j <= 5; j++) box(shell, ink, s * 6.2, 5.04, j * 1.26, 12.45, 0.056, 0.04)
     for (const z of [-4, 0, 4])
       box(shell, new T.MeshBasicMaterial({ color: '#fff8df' }), s * 5.47, 4.95, z, 6, 0.105, 0.37)
   }
-  const frontWall = group(shell)
+  const frontWall = group(shell, 0, 0, e)
   box(frontWall, '#164756', 0, 2.5, 7.087, 26, 5, 0.16)
   for (let i = -17; i <= 17; i++) box(frontWall, wood, i * 0.73, 2.5, 6.96, 0.08, 5, 0.09)
   const front = group(frontWall, 0, 2.7, 6.86)

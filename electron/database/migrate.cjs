@@ -14,7 +14,13 @@ function transaction(db, operation) {
 }
 
 function migrate(db) {
-  const revisions = ['001_init.sql']
+  const revisions = [
+    '001_init.sql',
+    '002_workspace.sql',
+    '003_categories.sql',
+    '004_chat.sql',
+    '005_optional_connections.sql',
+  ]
   db.exec(
     'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT DEFAULT CURRENT_TIMESTAMP)',
   )
