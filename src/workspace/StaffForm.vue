@@ -3,6 +3,7 @@ import { ref, computed, reactive, nextTick } from 'vue'
 import { UserRound, TextQuote, BookOpen, Blocks, Check, ChevronRight } from 'lucide-vue-next'
 import { roster } from '../constants/people'
 import { call, clone, data, error, refresh, templates, toast, type Employee } from './state'
+import EffortSelect from './EffortSelect.vue'
 import Assignments from './Assignments.vue'
 import { skillCategory, toolCategory } from './categories'
 const props = defineProps<{ employee?: Employee }>()
@@ -19,13 +20,19 @@ const draft = reactive<Employee>(
         role: '',
         style: 0,
         model: '',
+        effort: '',
         prompt: '',
         connection: null,
         skills: [],
         grants: [],
       },
 )
-const models = computed(() => options.value.find((c) => c.id === draft.connection)?.models || [])
+const selectedConnection = computed(() => options.value.find((c) => c.id === draft.connection))
+const models = computed(() => selectedConnection.value?.models || [])
+function switchConnection() {
+  draft.model = models.value[0] || ''
+  draft.effort = ''
+}
 const template = ref(-1),
   saving = ref(false)
 const suggestion = computed(() => templates[template.value])
@@ -165,10 +172,7 @@ async function save() {
             >岗位<input v-model.trim="draft.role" maxlength="60" placeholder="例如，产品经理"
           /></label>
           <label
-            >默认接口（可选）<select
-              v-model="draft.connection"
-              @change="draft.model = models[0] || ''"
-            >
+            >默认接口（可选）<select v-model="draft.connection" @change="switchConnection">
               <option :value="null">不设置，创建会话时选择</option>
               <option v-for="c in options" :key="c.id" :value="c.id" :disabled="!c.enabled">
                 {{ c.name }}{{ c.enabled ? '' : '（已停用）' }}
@@ -178,6 +182,7 @@ async function save() {
           <label
             >默认模型<select
               v-model="draft.model"
+              @change="draft.effort = ''"
               :disabled="
                 !draft.connection || !options.find((c) => c.id === draft.connection)?.enabled
               "
@@ -186,6 +191,17 @@ async function save() {
               <option v-for="m in models" :key="m">{{ m }}</option>
             </select></label
           >
+        </div>
+        <div class="ws-line employee-effort" v-if="draft.model && selectedConnection">
+          <small>默认推理档位</small>
+          <EffortSelect
+            label="员工默认推理档位"
+            fallback="跟随接口设置"
+            v-model="draft.effort"
+            :kind="selectedConnection.kind"
+            :url="selectedConnection.url"
+            :info="selectedConnection.preferences[draft.model]"
+          />
         </div>
         <p v-if="!options.length" class="hint-text">
           可先保存员工，稍后在顶部「AI 接口」中添加或导入服务。
@@ -299,6 +315,9 @@ async function save() {
   min-height: 200px;
   resize: none;
   margin: 12px 0;
+}
+.employee-effort {
+  margin-top: 16px;
 }
 .hint-text {
   display: flex;

@@ -590,7 +590,7 @@
 .ws-start button:first-child {
   border: 1px solid var(--stroke);
 }
-.ws-panel:has(.ws-add-mode) {
+.ws-panel:has(.ws-add-mode, .api-layout) {
   width: min(1020px, 94vw);
 }
 .ws-body:has(.ws-add-mode) {

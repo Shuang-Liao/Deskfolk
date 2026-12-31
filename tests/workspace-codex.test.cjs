@@ -72,10 +72,18 @@ test(
         server.address().port +
         '/v1"\nwire_api="responses"\nrequires_openai_auth=false\n[mcp_servers.unrelated]\nenabled=true\ncommand="not-a-program"\n',
     )
+    const available = await codex({
+      cwd: path.join(home, 'empty'),
+      listOnly: true,
+      signal: AbortSignal.timeout(35000),
+    })
+    assert.ok(available.length)
+    assert.equal(requests.length, 0)
     let answer = ''
     await codex({
       cwd: path.join(home, 'empty'),
       model: 'default',
+      effort: 'high',
       system: 'test',
       messages: [{ role: 'user', content: 'test' }],
       tools: [
@@ -91,6 +99,7 @@ test(
     assert.deepEqual(invocations, ['probe'])
     assert.equal(answer, 'abc')
     assert.equal(requests.length, 2)
+    assert.ok(requests.every((r) => r.reasoning?.effort === 'high'))
     for (const r of requests)
       assert.deepEqual(
         r.tools.map((t) => t.name).filter((n) => n !== 'request_user_input'),

@@ -20,6 +20,7 @@ function migrate(db) {
     '003_categories.sql',
     '004_chat.sql',
     '005_optional_connections.sql',
+    '006_model_preferences.sql',
   ]
   db.exec(
     'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT DEFAULT CURRENT_TIMESTAMP)',

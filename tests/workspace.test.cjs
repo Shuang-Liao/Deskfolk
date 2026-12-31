@@ -317,12 +317,114 @@ test('MCP denies unassigned calls, prompts on writes, enforces revocation', asyn
   await assert.rejects(x.invoke(x.tools[0].name, {}, 'd'), /授权已更改/)
   assert.deepEqual(called, ['read'])
 })
+test('model discovery uses the exact endpoint, deduplicates IDs and isolates saved credentials', async (t) => {
+  const { call } = fixture(t)
+  const seen = []
+  const url = await local(t, (_, req) => {
+    seen.push([req.method, req.url, req.headers.authorization])
+    return {
+      data: [
+        { id: 'fast' },
+        { id: 'fast' },
+        { id: 'large', effort: { supported_levels: ['low', 'high', 'bogus'] } },
+        { id: 'secret-value' },
+        {},
+        null,
+      ],
+    }
+  })
+  const input = { ...connection, url: url + '/custom/v1/', token: 'secret-value' }
+  const available = await call('listModels', input)
+  assert.deepEqual(
+    available.map((m) => m.id),
+    ['fast', 'large'],
+  )
+  assert.deepEqual(available[1].levels, ['low', 'high'])
+  assert.equal((await call('snapshot')).connections.length, 0)
+  const id = await call('saveConnection', input)
+  const saved = { id, url: input.url, kind: 'chat' }
+  await call('listModels', saved)
+  await assert.rejects(call('listModels', { ...saved, url: url + '/another' }), /重新输入/)
+  await assert.rejects(call('listModels', { ...saved, kind: 'responses' }), /重新输入/)
+  await call('listModels', { ...saved, clear: true })
+  assert.deepEqual(
+    seen.map((r) => r[2]),
+    ['Bearer secret-value', 'Bearer secret-value', undefined],
+  )
+  assert.ok(seen.every((r) => r[0] === 'GET' && r[1] === '/custom/v1/models'))
+})
+test('discovery rejects redirects and hides provider error bodies', async (t) => {
+  const { call } = fixture(t)
+  let received = 0
+  const server = http.createServer((req, res) => {
+    received++
+    if (req.url === '/v1/models') res.writeHead(302, { Location: '/other' })
+    else res.writeHead(401)
+    res.end('test-private-value')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port
+  await assert.rejects(
+    call('listModels', { kind: 'responses', url: url + '/v1', token: 'example' }),
+    /重定向/,
+  )
+  assert.equal(received, 1)
+  await assert.rejects(
+    call('listModels', { kind: 'responses', url }),
+    (e) => e.message.includes('401') && !e.message.includes('private'),
+  )
+})
+test('model effort flows to employees and threads independently, including summaries and reload', async (t) => {
+  const sent = []
+  const f = fixture(t, {
+    provider: async (o) => {
+      sent.push(o.effort)
+      o.delta('answer')
+    },
+  })
+  const { call } = f
+  const c = await call('saveConnection', {
+    ...connection,
+    preferences: { test: { levels: ['low', 'high'], effort: 'low' } },
+  })
+  await call('test', { id: c })
+  const employee = await call('saveStaff', { ...staff, connection: c, effort: 'high' })
+  const d = { employee, model: 'test', connection: c }
+  const a = await call('createThread', d)
+  const b = await call('createThread', { ...d, effort: '' })
+  await call('send', { id: a, text: 'first' })
+  await call('send', { id: b, text: 'second' })
+  await assert.rejects(call('setEffort', { id: a, effort: 'max' }), /档位/)
+  await call('setEffort', { id: a, effort: 'low' })
+  await call('summary', { id: a })
+  const next = f.reset()
+  assert.equal(next.repo.thread(a).effort, 'low')
+  assert.equal(next.repo.thread(b).effort, '')
+  assert.equal(next.repo.staff(employee).effort, 'high')
+  await next.call('send', { id: a, text: 'more' })
+  assert.deepEqual(sent, ['low', 'high', '', 'low', 'low'])
+})
+test('DeepSeek thinking mode and provider defaults serialize correctly', () => {
+  const { applyEffort } = require('../electron/workspace/models.cjs')
+  const c = { kind: 'chat', url: 'https://api.deepseek.com/v1' }
+  for (const [value, expected] of [
+    ['', {}],
+    ['none', { thinking: { type: 'disabled' } }],
+    ['max', { thinking: { type: 'enabled' }, reasoning_effort: 'max' }],
+  ]) {
+    const body = {}
+    applyEffort(body, c, value)
+    assert.deepEqual(body, expected)
+  }
+})
 test('both HTTP protocols return tool results to the same conversation', async (t) => {
   for (const kind of ['chat', 'responses']) {
     let n = 0,
       content = ''
     const url = await local(t, (m) => {
       n++
+      assert.equal(kind === 'chat' ? m.reasoning_effort : m.reasoning.effort, 'high')
       if (n === 2) assert(JSON.stringify(m).includes('value-from-tool'))
       if (kind === 'chat')
         return {
@@ -346,6 +448,7 @@ test('both HTTP protocols return tool results to the same conversation', async (
       connection: { kind, url },
       system: 's',
       model: 'm',
+      effort: 'high',
       messages: [],
       tools: [],
       signal: new AbortController().signal,

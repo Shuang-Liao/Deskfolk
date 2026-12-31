@@ -2,6 +2,7 @@ const { transaction } = require('../database/migrate.cjs')
 const { check, field, endpoint } = require('./common.cjs')
 const { definition, connect } = require('./mcp.cjs')
 const fs = require('node:fs')
+const { effort, preferences } = require('./models.cjs')
 const json = JSON.stringify
 function repository(db, vault) {
   const all = (sql, ...args) => db.prepare(sql).all(...args)
@@ -54,6 +55,7 @@ function repository(db, vault) {
       connections: all('SELECT * FROM connections').map((c) => ({
         ...mask(c),
         models: JSON.parse(c.models),
+        preferences: JSON.parse(c.preferences),
       })),
       threads: all(threadSQL + ' ORDER BY opened DESC,c.id DESC').map(
         ({ summary, ...thread }) => thread,
@@ -90,23 +92,28 @@ function repository(db, vault) {
       d.kind,
       url,
       json(models),
+      preferences(
+        { kind: d.kind, url },
+        models,
+        d.preferences ?? (same ? JSON.parse(old.preferences) : {}),
+      ),
       secret,
       Number(d.enabled !== false && d.enabled !== 0),
     ]
     if (!old)
       return run(
-        'INSERT INTO connections(name,kind,url,models,secret,enabled) VALUES(?,?,?,?,?,?)',
+        'INSERT INTO connections(name,kind,url,models,preferences,secret,enabled) VALUES(?,?,?,?,?,?,?)',
         ...data,
       ).lastInsertRowid
     return transaction(db, () => {
       for (const p of obsolete)
-        run("UPDATE staff_profiles SET connection=NULL,model='' WHERE id=?", p.id)
+        run("UPDATE staff_profiles SET connection=NULL,model='',effort='' WHERE id=?", p.id)
       if (!same) {
         run('UPDATE conversations SET connection=NULL WHERE connection=?', d.id)
         run('UPDATE connections SET source_app=NULL,source_provider=NULL WHERE id=?', d.id)
       } else run('UPDATE conversations SET connection_name=? WHERE connection=?', name, d.id)
       run(
-        'UPDATE connections SET name=?,kind=?,url=?,models=?,secret=?,enabled=? WHERE id=?',
+        'UPDATE connections SET name=?,kind=?,url=?,models=?,preferences=?,secret=?,enabled=? WHERE id=?',
         ...data,
         d.id,
       )
@@ -138,6 +145,7 @@ function repository(db, vault) {
       field(d.prompt, '角色提示词', 32000),
       c?.id ?? null,
       c ? d.model : '',
+      c ? effort(c, d.model, d.effort ?? '') : '',
       json([...new Set(d.skills)]),
       json([...new Set(d.grants)]),
     ]
@@ -145,14 +153,14 @@ function repository(db, vault) {
       if (d.id) {
         staff(d.id)
         run(
-          'UPDATE staff_profiles SET name=?,role=?,style=?,prompt=?,connection=?,model=?,skills=?,grants=? WHERE id=?',
+          'UPDATE staff_profiles SET name=?,role=?,style=?,prompt=?,connection=?,model=?,effort=?,skills=?,grants=? WHERE id=?',
           ...values,
           d.id,
         )
         return d.id
       }
       const id = run(
-        'INSERT INTO staff_profiles(name,role,style,prompt,connection,model,skills,grants) VALUES(?,?,?,?,?,?,?,?)',
+        'INSERT INTO staff_profiles(name,role,style,prompt,connection,model,effort,skills,grants) VALUES(?,?,?,?,?,?,?,?,?)',
         ...values,
       ).lastInsertRowid
       run(
@@ -234,12 +242,18 @@ function repository(db, vault) {
         project = row('SELECT id FROM projects WHERE path=?', dir).id
       }
       const id = run(
-        'INSERT INTO conversations(employee,project,connection,connection_name,model,title,opened,created) VALUES(?,?,?,?,?,?,?,?)',
+        'INSERT INTO conversations(employee,project,connection,connection_name,model,effort,title,opened,created) VALUES(?,?,?,?,?,?,?,?,?)',
         p.id,
         project,
         c.id,
         c.name,
         d.model,
+        effort(
+          c,
+          d.model,
+          d.effort ??
+            (p.connection === c.id && p.model === d.model && p.effort ? p.effort : undefined),
+        ),
         field(d.title || '新对话', '标题'),
         Date.now(),
         Date.now(),
@@ -262,7 +276,7 @@ function repository(db, vault) {
     if (type === 'connection') {
       transaction(db, () => {
         connection(id)
-        run("UPDATE staff_profiles SET connection=NULL,model='' WHERE connection=?", id)
+        run("UPDATE staff_profiles SET connection=NULL,model='',effort='' WHERE connection=?", id)
         run('DELETE FROM connections WHERE id=?', id)
       })
     } else if (type === 'server')

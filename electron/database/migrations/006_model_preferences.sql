@@ -1,0 +1,3 @@
+ALTER TABLE connections ADD COLUMN preferences TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE staff_profiles ADD COLUMN effort TEXT NOT NULL DEFAULT '';
+ALTER TABLE conversations ADD COLUMN effort TEXT NOT NULL DEFAULT '';

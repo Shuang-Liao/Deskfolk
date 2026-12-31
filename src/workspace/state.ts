@@ -6,11 +6,14 @@ export type Employee = {
   prompt: string
   style: number
   model: string
+  effort: string
   connection: number | null
   skills: number[]
   grants: string[]
 }
+export type ModelSettings = { levels?: string[]; effort?: string }
 export type Connection = {
+  preferences: Record<string, ModelSettings>
   source_app?: string | null
   id: number
   name: string
@@ -47,6 +50,7 @@ export type Thread = {
   project: number | null
   title: string
   model: string
+  effort: string
   connection: number | null
   connection_name: string
   directory: string | null
