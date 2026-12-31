@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "花信街",
+  "nameEn": "Blossom Lane",
+  "base": "pine",
+  "colors": {
+    "board": "#59314a",
+    "trim": "#ffcc78",
+    "accent": "#974356",
+    "coat": "#bb495a",
+    "hat": "#da8741"
+  }
+}

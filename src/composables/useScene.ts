@@ -13,7 +13,12 @@ interface SceneData {
   demo: DemoTask
 }
 
-export function useScene(data: SceneData, open: (index: number) => void, notify: Notify) {
+export function useScene(
+  data: SceneData,
+  open: (index: number) => void,
+  notify: Notify,
+  leave: () => void,
+) {
   const { preferences, savePreference } = usePreferences(notify)
   const { live, screens, task } = useLive()
   const canvas = ref<HTMLCanvasElement>()
@@ -68,7 +73,15 @@ export function useScene(data: SceneData, open: (index: number) => void, notify:
   }
 
   watch(
-    [() => data.team, () => data.stations, title, () => data.demo.meeting, screens, live],
+    [
+      () => data.team,
+      () => data.stations,
+      title,
+      () => data.demo.meeting,
+      screens,
+      live,
+      () => town.locale,
+    ],
     () => {
       if (syncTimer) return
       syncTimer = window.setTimeout(() => {
@@ -78,7 +91,10 @@ export function useScene(data: SceneData, open: (index: number) => void, notify:
     },
     { deep: true },
   )
-  watch(()=>town.owned.slice(),ids=>world?.decorate(ids))
+  watch(
+    () => town.owned.slice(),
+    (ids) => world?.decorate(ids),
+  )
   watch(high, (value) => world?.quality(value))
 
   const lockChanged = () => {
@@ -89,7 +105,14 @@ export function useScene(data: SceneData, open: (index: number) => void, notify:
     await nextTick()
     if (!canvas.value) return
     try {
-      world = createWorld(canvas.value, data.team, labels, (index) => (near.value = index), open)
+      world = createWorld(
+        canvas.value,
+        data.team,
+        labels,
+        (index) => (near.value = index),
+        open,
+        leave,
+      )
       world.decorate(town.owned)
       software.value = world.software
       world.quality(high.value)
@@ -127,7 +150,7 @@ export function useScene(data: SceneData, open: (index: number) => void, notify:
     zoom: (delta: number) => world?.changeZoom(delta),
     overview: () => world?.overview(),
     focus: (index: number) => world?.focus(index),
-    activity: (i:number, kind:number)=>world?.activity(i,kind),
+    activity: (i: number, kind: number) => world?.activity(i, kind),
     portrait,
     react(index: number, action: Gesture | null) {
       portrait.value = !!action

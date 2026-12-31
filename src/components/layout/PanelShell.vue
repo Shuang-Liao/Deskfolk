@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { X } from 'lucide-vue-next'
 import { panelTitles } from '../../constants/studio'
 import type { Panel } from '../../types/studio'
@@ -12,14 +13,14 @@ const emit = defineEmits<{ close: [] }>()
     <aside
       :class="{ wide: panel === 'town' || panel === 'staff' || panel === 'codex' }"
       role="dialog"
-      :aria-label="panelTitles[panel]"
+      :aria-label="tr(panelTitles[panel])"
     >
       <div class="title">
         <div>
-          <small>DESKFOLK　/　{{ live ? '本机 Codex' : '模拟演示' }}</small>
-          <h2>{{ panelTitles[panel] }}</h2>
+          <small>DESKFOLK　/　{{ tr(live ? '本机 Codex' : '模拟演示') }}</small>
+          <h2>{{ tr(panelTitles[panel]) }}</h2>
         </div>
-        <button @click="emit('close')" title="关闭"><X /></button>
+        <button @click="emit('close')" :title="tr('关闭')"><X /></button>
       </div>
       <slot />
     </aside>

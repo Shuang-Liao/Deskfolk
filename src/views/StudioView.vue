@@ -1,7 +1,17 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
+import { refreshThemes } from '../composables/themes'
+import Village from '../components/scene/Village.vue'
 import TownPanel from '../components/panels/TownPanel.vue'
-import { useTownStorage, town, record, events, advanceProject, observeTurn } from '../composables/town'
-import { computed, useTemplateRef, onMounted, onBeforeUnmount, watch } from 'vue'
+import {
+  useTownStorage,
+  town,
+  record,
+  events,
+  advanceProject,
+  observeTurn,
+} from '../composables/town'
+import { ref, computed, useTemplateRef, onMounted, onBeforeUnmount, watch } from 'vue'
 import StudioHeader from '../components/layout/StudioHeader.vue'
 import PanelShell from '../components/layout/PanelShell.vue'
 import StudioScene from '../components/scene/StudioScene.vue'
@@ -29,8 +39,40 @@ const { live, screens, task } = useLive()
 const scene = useTemplateRef<InstanceType<typeof StudioScene>>('scene')
 const { message, toast } = useToast()
 useTownStorage()
+void refreshThemes()
 const { team, saving, saveMember } = useTeam()
-const { visiting, panel, selected, show, open } = usePanel((visible) => scene.value?.pause(visible))
+const village = useTemplateRef<InstanceType<typeof Village>>('village')
+const outside = ref(false)
+const shopTab = ref(0)
+const now = ref(Date.now())
+const remaining = computed(() => {
+  const s = Math.ceil((town.focusUntil - now.value) / 1000)
+  return s > 0 ? '专注 ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : ''
+})
+function setFocus(minutes: number) {
+  now.value = Date.now()
+  town.focusUntil = minutes ? now.value + minutes * 60000 : 0
+}
+function street() {
+  if (panel.value || outside.value) return
+  outside.value = true
+  scene.value?.pause(true)
+}
+function home(first?: boolean) {
+  outside.value = false
+  scene.value?.pause(false)
+  if (first !== undefined) scene.value?.mode(first)
+}
+function openShop() {
+  shopTab.value = 2
+  show('town')
+}
+const { visiting, panel, selected, show, open } = usePanel((visible) =>
+  scene.value?.pause(visible || outside.value),
+)
+watch(panel, (p) => {
+  if (!p) shopTab.value = 0
+})
 const { demo, note, feedback, reset, advance, back, supplement, toggleMeeting } = useDemoTask(
   team,
   show,
@@ -57,9 +99,18 @@ watch(task, (next, prev) => {
   observeTurn(next, prev)
   if (town.real > before) toast(town.log[0])
 })
+let clock = 0
 let timer = 0
 let ticks = 0
 onMounted(() => {
+  clock = window.setInterval(() => {
+    now.value = Date.now()
+    if (town.focusUntil && town.focusUntil <= now.value) {
+      town.focusUntil = 0
+      record('本轮专注结束，起来走走吧！')
+      toast(town.log[0])
+    }
+  }, 1000)
   timer = window.setInterval(() => {
     if (document.hidden) return
     ticks++
@@ -73,7 +124,7 @@ onMounted(() => {
       record('模拟事件 · ' + team.value[e.who].name + '提出了「' + e.title + '」')
       if (!panel.value) toast(town.log[0] + ' · 查看小镇')
     }
-    if (ticks % 5 === 2 && !panel.value && !demo.meeting && !scene.value?.fp) {
+    if (ticks % 5 === 2 && !panel.value && !demo.meeting && !outside.value && !scene.value?.fp) {
       const candidates = team.value
         .map((_, i) => i)
         .filter((i) => !['工作中', '会议中', '模拟协作'].includes(stations.value[i].status))
@@ -94,20 +145,23 @@ onMounted(() => {
     }
   }, 4000)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  clearInterval(clock)
+})
 
 const progress = computed(() => {
   const i = selected.value
   const status = stations.value[i].status
   if (live.value) {
     const screen = screens.value[i]
-    const detail = screen.output ? screen.output.slice(-100) : screen.title || screen.emptyHint
-    return [status, detail].filter(Boolean).join(' · ')
+    const detail = screen.output ? screen.output.slice(-100) : screen.title || tr(screen.emptyHint)
+    return [tr(status), detail].filter(Boolean).join(' · ')
   }
   if (status === '模拟协作')
-    return '正在处理「' + town.project?.title + '」，可在小镇查看交接记录。'
-  if (status === '待命') return '我现在待命，随时可以接新任务。'
-  return [status, demo.title, demo.stage.label, demo.stage.description].join(' · ')
+    return tr('正在处理「') + town.project?.title + tr('」，可在小镇查看交接记录。')
+  if (status === '待命') return tr('我现在待命，随时可以接新任务。')
+  return [status, demo.title, demo.stage.label, demo.stage.description].map(tr).join(' · ')
 })
 
 async function save(draft: Person) {
@@ -120,6 +174,7 @@ async function save(draft: Person) {
 }
 
 function go(index: number) {
+  if (outside.value) home()
   const target = stations.value[index].status === '会议中' ? MEETING_ROOM : index
   show()
   scene.value?.locate(target)
@@ -127,6 +182,7 @@ function go(index: number) {
 }
 
 function changeMeeting() {
+  if (outside.value) home()
   toggleMeeting()
   if (demo.meeting) {
     scene.value?.mode(false)
@@ -144,12 +200,17 @@ function restartDemo() {
   <main :class="{ fp: scene?.fp }">
     <StudioHeader
       :fp="scene?.fp ?? false"
-      @mode="scene?.mode($event)"
+      @mode="home($event)"
+      :outside="outside"
+      :remaining="remaining"
+      @village="outside ? village?.returnStreet() : street()"
       @show="show"
       @notify="toast"
     />
     <StudioScene
       ref="scene"
+      :outside="outside"
+      @village="street"
       :team="team"
       :stations="stations"
       :demo="demo"
@@ -162,6 +223,19 @@ function restartDemo() {
       @toggle-meeting="changeMeeting"
     />
 
+    <Village
+      ref="village"
+      v-if="outside"
+      :blocked="!!panel"
+      :stations="stations"
+      :remaining="remaining"
+      @home="home()"
+      @focus="setFocus"
+      @show="show"
+      @shop="openShop"
+      @locate="go"
+    />
+    <div v-if="outside && message" class="toast glass" role="status">{{ tr(message) }}</div>
     <PanelShell v-if="panel" :panel="panel" :live="live" @close="show()">
       <StaffInteraction
         v-if="visiting"
@@ -171,7 +245,7 @@ function restartDemo() {
         :progress="progress"
         @react="scene?.react(selected, $event)"
       />
-      <TownPanel v-if="panel === 'town'" :team="team" @work="show('task')" />
+      <TownPanel :initial-tab="shopTab" v-if="panel === 'town'" :team="team" @work="show('task')" />
       <CodexPanel v-else-if="panel === 'codex'" :team="team" @locate="go" />
       <StaffList
         v-else-if="panel === 'staff'"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Hand, Coffee, Heart, MessagesSquare, Sparkles } from 'lucide-vue-next'
 import { town, level, title, saveError } from '../../composables/town'
@@ -29,7 +30,7 @@ const greetings = [
 const bond = town.people[props.index].bond
 const score = computed(() => bond.score)
 const today = () => new Date().toDateString()
-const done = computed(() => bond.day === today() ? bond.done : [])
+const done = computed(() => (bond.day === today() ? bond.done : []))
 const action = ref<Gesture>()
 const gained = ref(false)
 const turn = ref(0)
@@ -71,27 +72,31 @@ onBeforeUnmount(() => emit('react', null))
 <template>
   <section class="bond">
     <div class="bondHead">
-      <Sparkles />{{ name }} · {{ rank }} · Lv.{{ level(index) }} {{ title(index) }}
-      <span>默契 {{ score }}</span>
+      <Sparkles />{{ tr(name) }} · {{ tr(rank) }} · Lv.{{ level(index) }} {{ tr(title(index)) }}
+      <span>{{ tr('默契') }} {{ score }}</span>
       <i v-for="n in 4" :key="n" :class="{ filled: score >= 12 || n <= score % 4 }" />
     </div>
-    <p :key="turn" aria-live="polite">{{ line }} <b v-if="gained">默契 +1</b></p>
+    <p :key="turn" aria-live="polite">
+      {{ action === 'report' ? line : tr(line) }} <b v-if="gained">{{ tr('默契 +1') }}</b>
+    </p>
     <div class="choices">
       <button
         v-for="[id, icon, label] in choices"
         :key="id"
-        :aria-label="label"
+        :aria-label="tr(label)"
         type="button"
         :class="{ picked: action === id, earned: done.includes(id) }"
         @click="interact(id)"
       >
-        <component :is="icon" />{{ label }}
+        <component :is="icon" />{{ tr(label) }}
       </button>
     </div>
     <small>{{
-      !saveError
-        ? '今日互动 ' + done.length + '/4 · 每项每天首次互动加 1 点默契'
-        : '默契暂时仅在本次运行中有效'
+      tr(
+        !saveError
+          ? '今日互动 ' + done.length + '/4 · 每项每天首次互动加 1 点默契'
+          : '默契暂时仅在本次运行中有效',
+      )
     }}</small>
   </section>
 </template>

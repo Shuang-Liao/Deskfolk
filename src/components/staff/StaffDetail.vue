@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import {
   Check,
   ClipboardList,
@@ -29,38 +30,43 @@ const emit = defineEmits<{
       String(selected + 1).padStart(2, '0')
     }}</b>
     <section>
-      <h3>{{ person.name }} · {{ person.role }}</h3>
-      <p>{{ roster[person.style][2] }}</p>
+      <h3>{{ tr(person.name) }} · {{ tr(person.role) }}</h3>
+      <p>{{ tr(roster[person.style][2]) }}</p>
     </section>
-    <button title="编辑员工" @click="emit('edit')">
+    <button :title="tr('编辑员工')" @click="emit('edit')">
       <SquarePen />
     </button>
   </div>
-  <div v-if="status==='模拟协作'" class="card">
-    <small><Monitor/>小镇 · 模拟协作</small>
-    <button class="outline" @click="emit('show','town')">查看交接记录</button>
+  <div v-if="status === '模拟协作'" class="card">
+    <small><Monitor />{{ tr('小镇 · 模拟协作') }}</small>
+    <button class="outline" @click="emit('show', 'town')">{{ tr('查看交接记录') }}</button>
   </div>
   <div v-else class="card">
     <small
-      ><Monitor />当前任务 <em>{{ status }}</em></small
+      ><Monitor />{{ tr('当前任务') }} <em>{{ tr(status) }}</em></small
     >
-    <h3>{{ status === '待命' ? '暂无分配任务' : demo.title }}</h3>
-    <p>{{ status === '待命' ? '工位已就绪，等待主管分派。' : demo.stage.description }}</p>
-    <p v-if="demo.latest && status !== '待命'">补充说明 · {{ demo.latest }}</p>
+    <h3>{{ status === '待命' ? tr('暂无分配任务') : tr(demo.title) }}</h3>
+    <p>{{ tr(status === '待命' ? '工位已就绪，等待主管分派。' : demo.stage.description) }}</p>
+    <p v-if="demo.latest && status !== '待命'">{{ tr('补充说明 ·') }} {{ demo.latest }}</p>
   </div>
   <template v-if="demo.stage.owner === selected && !demo.meeting">
     <form @submit.prevent="emit('supplement')">
-      <input maxlength="70" placeholder="追加模拟要求" v-model="note" /><button title="发送">
+      <input maxlength="70" :placeholder="tr('追加模拟要求')" v-model="note" /><button
+        :title="tr('发送')"
+      >
         <Send />
       </button>
     </form>
-    <button class="primary" @click="emit('advance')"><Check />{{ demo.stage.action }}</button>
+    <button class="primary" @click="emit('advance')"><Check />{{ tr(demo.stage.action) }}</button>
   </template>
   <button v-else class="primary" @click="emit('show', 'task')">
-    <ClipboardList />打开任务中心
+    <ClipboardList />{{ tr('打开任务中心') }}
   </button>
   <div class="row">
-    <button class="outline" @click="emit('locate', selected)"><LocateFixed />前往工位</button
-    ><button class="outline" @click="emit('show', 'staff')"><UsersRound />员工名册</button>
+    <button class="outline" @click="emit('locate', selected)">
+      <LocateFixed />{{ tr('前往工位') }}</button
+    ><button class="outline" @click="emit('show', 'staff')">
+      <UsersRound />{{ tr('员工名册') }}
+    </button>
   </div>
 </template>

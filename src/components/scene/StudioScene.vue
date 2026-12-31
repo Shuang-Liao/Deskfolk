@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { BriefcaseBusiness, Presentation, Coffee } from 'lucide-vue-next'
 import { useScene } from '../../composables/useScene'
 import { useKeyboard } from '../../composables/useKeyboard'
@@ -17,9 +18,11 @@ const props = defineProps<{
   stations: Workstation[]
   demo: DemoTask
   message: string
+  outside: boolean
   panelOpen: boolean
 }>()
 const emit = defineEmits<{
+  village: []
   show: [panel?: Panel]
   open: [index: number]
   locate: [index: number]
@@ -56,9 +59,11 @@ const {
   props,
   (index) => emit('open', index),
   (message) => emit('notify', message),
+  () => emit('village'),
 )
 
 useKeyboard({
+  outside: () => props.outside,
   panelOpen: () => props.panelOpen,
   firstPerson: () => fp.value,
   locked: () => locked.value,
@@ -86,9 +91,9 @@ defineExpose({
 </script>
 
 <template>
-  <section class="stage" :class="{ portrait }">
+  <section v-show="!outside" class="stage" :class="{ portrait }">
     <canvas ref="canvas"></canvas>
-    <div v-if="!ready" class="load">{{ error || '正在布置工作室…' }}</div>
+    <div v-if="!ready" class="load">{{ tr(error || '正在布置工作室…') }}</div>
     <div v-show="!fp && ready" class="labels">
       <button
         v-for="(station, i) in stations"
@@ -109,22 +114,25 @@ defineExpose({
             (live ? screens[i]?.status === '工作中' : i === current && demo.phase !== 4),
         }"
         :title="
-          i < STAFF_COUNT
-            ? station.name + ' · ' + station.role + ' · ' + station.status
-            : station.role
+          tr(
+            i < STAFF_COUNT
+              ? station.name + ' · ' + station.role + ' · ' + station.status
+              : station.role,
+          )
         "
         @click="emit('open', i)"
         @mouseenter="hint = i"
         @mouseleave="hint = -1"
       >
         <component v-if="i >= STAFF_COUNT" :is="spotIcons[i - STAFF_COUNT]" /><i v-else />{{
-          station.name
+          tr(station.name)
         }}
-        <span v-if="i < STAFF_COUNT" class="pinRole">{{ station.role }}</span>
+        <span v-if="i < STAFF_COUNT" class="pinRole">{{ tr(station.role) }}</span>
         <small v-if="live && screens[i]?.output && i === hint" class="realHover"
-          >{{ station.status }} · {{ screens[i].kind }} · {{ screens[i].output.slice(-88) }}</small
+          >{{ tr(station.status) }} · {{ tr(screens[i].kind) }} ·
+          {{ screens[i].output.slice(-88) }}</small
         >
-        <small v-else-if="i === hint && i < STAFF_COUNT">{{ station.status }}</small>
+        <small v-else-if="i === hint && i < STAFF_COUNT">{{ tr(station.status) }}</small>
       </button>
     </div>
     <SceneSummary

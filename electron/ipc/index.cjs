@@ -1,4 +1,6 @@
-const { ipcMain, dialog } = require('electron')
+const { themeRepository } = require('../themes.cjs')
+const path = require('node:path')
+const { ipcMain, dialog, app, shell } = require('electron')
 const { pathToFileURL } = require('node:url')
 
 function registerIpc(win, home, studio, storage) {
@@ -15,6 +17,14 @@ function registerIpc(win, home, studio, storage) {
       return handler(...args)
     })
   }
+  const themes = themeRepository(
+    path.join(app.getPath('userData'), 'themes'),
+    path.join(path.dirname(home), 'themes'),
+  )
+  handle('deskfolk:themes:list', themes.list)
+  handle('deskfolk:themes:images', themes.images)
+  handle('deskfolk:themes:create', themes.create)
+  handle('deskfolk:themes:open', async () => shell.openPath(await themes.open()))
   handle('deskfolk:storage:load', storage.load)
   handle('deskfolk:storage:saveTown', storage.saveTown)
   handle('deskfolk:storage:initialize', storage.initialize)

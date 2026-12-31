@@ -1,3 +1,6 @@
+import { watch } from 'vue'
+import { town } from '../../composables/town'
+import { tr } from '../../i18n'
 import * as T from 'three'
 import { mesh, shape, type Parent } from './geometry'
 
@@ -30,6 +33,24 @@ export function panel(
     z,
   ).scale.set(w, h, 1)
 }
+export function localizedSurface(
+  w: number,
+  h: number,
+  paint: (v: CanvasRenderingContext2D) => void,
+) {
+  const tex = surface(w, h, paint)
+  const stop = watch(
+    () => town.locale,
+    () => {
+      const ctx = (tex.image as HTMLCanvasElement).getContext('2d')!
+      ctx.clearRect(0, 0, w, h)
+      paint(ctx)
+      tex.needsUpdate = true
+    },
+  )
+  tex.addEventListener('dispose', stop)
+  return tex
+}
 export function sign(
   p: Parent,
   s: string,
@@ -42,12 +63,12 @@ export function sign(
 ) {
   panel(
     p,
-    surface(1024, 168, (v) => {
+    localizedSurface(1024, 168, (v) => {
       v.font = 'bold 110px "Microsoft YaHei",Arial'
       v.fillStyle = color
       v.textAlign = 'center'
       v.textBaseline = 'middle'
-      v.fillText(s, 512, 87, 1000)
+      v.fillText(tr(s), 512, 87, 1000)
     }),
     x,
     y,

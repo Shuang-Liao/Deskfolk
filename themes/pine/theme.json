@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "松野谷",
+  "nameEn": "Pine Valley",
+  "base": "pine",
+  "colors": { "board": "#563131", "trim": "#e9a552", "accent": "#346246", "coat": "#268980", "hat": "#5ca85e" }
+}
