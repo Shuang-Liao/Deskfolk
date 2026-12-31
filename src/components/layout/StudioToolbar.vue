@@ -47,7 +47,10 @@ const emit = defineEmits<{
     >
       <Presentation />{{ tr(meeting ? '会议中' : '会议室') }}</button
     ><button @click="emit('show', 'cafe')"><Coffee />{{ tr('休息区') }}</button>
-    <button v-if="live" class="mainBtn" @click="emit('show', 'task')">
+    <button v-if="desktop" class="mainBtn" @click="emit('show', 'task')">
+      <ClipboardList />任务中心
+    </button>
+    <button v-else-if="live" class="mainBtn" @click="emit('show', 'task')">
       <Monitor />{{ tr('Codex 工作台') }}
     </button>
     <button v-else-if="meeting" class="mainBtn" @click="emit('toggleMeeting')">

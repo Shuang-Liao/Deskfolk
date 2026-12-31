@@ -26,6 +26,7 @@ const emit = defineEmits<{
   village: []
   show: [panel?: Panel]
   open: [index: number]
+  task: [id: string, index: number]
   locate: [index: number]
   notify: [message: string]
   toggleMeeting: []
@@ -111,16 +112,21 @@ defineExpose({
           'ws-label': desktop,
           place: i >= team.length,
           assigned: live && !desktop && i < team.length && !!screens[i]?.id,
-          problem: live && ['有工具失败', '失败', '未确认', '已中断'].includes(station.status),
+          problem: ['有工具失败', '失败', '未确认', '已中断', '需要处理'].includes(station.status),
           active:
             station.status === '模拟协作' ||
             station.status === '工作中' ||
-            (!live && i === current && demo.phase !== 4),
+            (!desktop && !live && i === current && demo.phase !== 4),
         }"
         :title="
           tr(
             i < team.length
-              ? station.name + ' · ' + station.role + ' · ' + station.status
+              ? station.name +
+                  ' · ' +
+                  station.role +
+                  ' · ' +
+                  station.status +
+                  (station.work ? '\n' + station.work.title + '\n' + station.work.detail : '')
               : station.role,
           )
         "
@@ -133,7 +139,21 @@ defineExpose({
           >{{ tr(station.name) }}</span
         >
         <span v-if="i < team.length" class="pinRole">{{ tr(station.role) }}</span>
-        <small v-if="live && !desktop && screens[i]?.output && i === hint" class="realHover"
+        <small
+          v-if="station.work && i < team.length"
+          class="work-label"
+          @click.stop="emit('task', station.work.taskId, i)"
+          :title="'查看' + station.name + '的成果'"
+          :class="{ ready: station.status === '已交付' }"
+        >
+          <span>{{ station.work.step || station.status }}</span><b
+            >{{ station.work.done }}/{{ station.work.total }}</b
+          >
+          <span v-if="i === hint" class="work-tip"
+            >{{ station.work.title }}<br />{{ station.work.detail }}</span
+          >
+        </small>
+        <small v-else-if="live && !desktop && screens[i]?.output && i === hint" class="realHover"
           >{{ tr(station.status) }} · {{ tr(screens[i].kind) }} ·
           {{ screens[i].output.slice(-88) }}</small
         >
@@ -175,6 +195,52 @@ defineExpose({
 </template>
 
 <style scoped>
+.pin .work-label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: clamp(112px, 11vw, 164px);
+  bottom: calc(100% + 2px);
+  padding: 3px 7px;
+  border-radius: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  background: #102336f2;
+  color: #ffda98;
+  border: 1px solid #aacde444;
+}
+.work-label > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.work-label b {
+  font-size: 10px;
+}
+.work-tip {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  width: 220px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px;
+  background: #102336;
+  border: 1px solid #a3d0de80;
+  color: #e7f7fc;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.pin:hover {
+  z-index: 3;
+}
+.pin.active .work-label {
+  color: #76ffe2;
+  border-color: #56dfb999;
+}
+.pin .work-label.ready {
+  color: #acdbff;
+}
 .portrait > :not(canvas) {
   visibility: hidden !important;
 }

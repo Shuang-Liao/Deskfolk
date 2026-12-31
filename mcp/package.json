@@ -1,0 +1,17 @@
+{
+  "name": "@phm-ai-studio/mcp",
+  "version": "1.0.0",
+  "description": "Local stdio MCP server for PHM AI Studio",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "phm-ai-studio-mcp": "./server.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node --test test.cjs"
+  }
+}

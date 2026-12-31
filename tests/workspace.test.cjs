@@ -54,6 +54,7 @@ function fixture(t, options = {}) {
       storage,
       root,
       call: w.dispatch,
+      team: w.callTeam,
       repo: repository(database.db, keys),
       db: database.db,
       lib: library(database.db, root),
@@ -82,6 +83,45 @@ async function local(t, handler) {
   t.after(() => server.close())
   return 'http://127.0.0.1:' + server.address().port
 }
+test('employee removal protects live chats, retires old IDs and leaves other desks intact', async (t) => {
+  const start = Promise.withResolvers(),
+    finish = Promise.withResolvers()
+  const f = fixture(t, {
+    provider: async ({ delta }) => {
+      start.resolve()
+      await finish.promise
+      delta('ok')
+    },
+  })
+  const c = await f.call('saveConnection', connection)
+  const record = { ...staff, connection: c }
+  const ids = []
+  for (let i = 0; i < 3; i++) ids.push(await f.call('saveStaff', { ...record, name: '员工' + i }))
+  const id = ids[1]
+  const draft = { employee: id, connection: c, model: 'test' }
+  const thread = await f.call('createThread', draft)
+  const send = f.call('send', { id: thread, text: 'test' })
+  await start.promise
+  const remove = () => f.call('remove', { type: 'staff', id })
+  await assert.rejects(remove(), /请先停止/)
+  finish.resolve()
+  await send
+  await remove()
+  await assert.rejects(remove(), /不存在/)
+  await assert.rejects(f.call('saveStaff', { ...record, id }), /不存在/)
+  await assert.rejects(f.call('createThread', draft), /不存在/)
+  await assert.rejects(f.call('send', { id: thread, text: 'stale' }), /不存在/)
+  const next = f.reset()
+  const snapshot = await next.call('snapshot')
+  assert.deepEqual(
+    snapshot.staff.map((s) => s.id),
+    [ids[0], ids[2]],
+  )
+  assert.deepEqual(snapshot.threads, [])
+  assert.equal(next.repo.history(thread).length, 2)
+  await next.call('remove', { type: 'staff', id: ids[0] })
+  assert.equal(next.repo.all('SELECT * FROM staff_profiles WHERE id=?', ids[0]).length, 0)
+})
 test('real empty roster survives restart and grows past slots 12 and 24', async (t) => {
   let f = fixture(t)
   assert.equal((await f.call('snapshot')).staff.length, 0)
@@ -289,6 +329,11 @@ test('MCP denies unassigned calls, prompts on writes, enforces revocation', asyn
   })
   const { repo, call, lib, keys } = fixture(t)
   const def = { name: 'test', kind: 'http', address: url, trusted: ['read'] }
+  await assert.rejects(
+    repo.saveServer(def, async () => true, new AbortController().signal, ['missing']),
+    /服务没有所需工具/,
+  )
+  assert.equal(repo.servers().length, 0)
   const server = await call('saveServer', def)
   await call('saveServer', { ...def, id: server })
   const c = await call('saveConnection', connection)
@@ -323,6 +368,82 @@ test('MCP denies unassigned calls, prompts on writes, enforces revocation', asyn
   await call('saveStaff', { ...d, id: a, grants: [] })
   await assert.rejects(x.invoke(x.tools[0].name, {}, 'd'), /授权已更改/)
   assert.deepEqual(called, ['read'])
+})
+test('team MCP full access needs a local choice, only covers assigned tools and can be revoked', async (t) => {
+  let calls = 0
+  const address = await local(t, (m) => {
+    let result = {}
+    if (m.method === 'initialize') result.protocolVersion = '2025-06-18'
+    if (m.method === 'tools/list')
+      result.tools = ['convert', 'other'].map((name) => ({ name, inputSchema: { type: 'object' } }))
+    if (m.method === 'tools/call') {
+      assert.equal(m.params.name, 'convert')
+      calls++
+      result.content = [{ type: 'text', text: 'done' }]
+    }
+    return { id: m.id, jsonrpc: '2.0', result }
+  })
+  const { team, call } = fixture(t, {
+    provider: async ({ tools, invoke, delta }) => {
+      const assigned = tools.filter((tool) => tool.name.startsWith('mcp_'))
+      assert.equal(assigned.length, 1)
+      await invoke(assigned[0].name, {}, 'a')
+      await invoke(assigned[0].name, {}, 'b')
+      delta('ok')
+    },
+  })
+  const server = await call('saveServer', { name: 'clock', kind: 'http', address, trusted: [] })
+  const c = await call('saveConnection', connection)
+  const { token } = await call('teamPair', { name: 'test' })
+  const submit = (requestId) => ({
+    token,
+    name: 'studio_submit_task',
+    args: {
+      requestId,
+      goal: 'convert',
+      members: [{ key: 'qa', role: 'QA', modelRef: c + ':test', tools: [server + ':convert'] }],
+      assignments: [{ key: 'time', member: 'qa', instruction: 'time' }],
+    },
+  })
+  const injected = submit('bad')
+  injected.args.fullAccess = true
+  assert.throws(() => team(injected))
+  const waitFor = async (read) => {
+    for (let i = 0; i < 200; i++) {
+      const value = await read()
+      if (value) return value
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.fail('permission transition timed out')
+  }
+  for (const [index, access] of [true, false, false].entries()) {
+    const { taskId: id, revision } = team(submit('req' + index))
+    const detail = () => call('teamDetails', { id })
+    await call('teamDecision', { id, revision, action: 'approve', fullAccess: access })
+    if (!access) {
+      const prompt = await waitFor(() => call('teamPrompt'))
+      assert.equal(prompt.task, id)
+      assert.equal(prompt.tool, 'convert')
+      assert.equal(calls, 2 * index)
+      await call('teamAnswer', { id: prompt.id, mode: index === 1 ? 'full' : 'once' })
+      if (index === 2) {
+        const second = await waitFor(() => call('teamPrompt'))
+        assert.notEqual(second.id, prompt.id)
+        await call('teamAnswer', { id: second.id, mode: 'once' })
+      }
+    }
+    await waitFor(async () => (await detail()).state === 'delivered')
+    const ready = await detail()
+    assert.equal(ready.fullAccess, index !== 2)
+    if (index === 0) {
+      await call('teamDecision', { id, revision: ready.revision, action: 'restrict' })
+      assert.equal((await detail()).fullAccess, false)
+    }
+    await call('teamDecision', { id, revision: ready.revision, action: 'close' })
+    assert.equal((await detail()).fullAccess, false)
+    assert.equal(await call('teamPrompt'), null)
+    assert.equal(calls, 2 * (index + 1))
+  }
 })
 test('model discovery uses the exact endpoint, deduplicates IDs and isolates saved credentials', async (t) => {
   const { call } = fixture(t)

@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
       @click="live ? emit('show', 'task') : emit('show', 'prefs')"
     >
       <i />{{ tr(live ? 'Codex · ' + state.connection : '模拟演示')
-      }}<span class="buildTag">v0.3.0</span>
+      }}<span class="buildTag">v0.3.1</span>
     </button>
     <div v-if="!desktop" class="switch">
       <button :class="{ on: !fp && !outside }" @click="emit('mode', false)">

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, screen, dialog, safeStorage } = require('electron')
+const { app, BrowserWindow, Menu, screen, dialog, safeStorage, Tray } = require('electron')
 const { Studio } = require('./codex/studio.cjs')
 const { openDatabase } = require('./database/index.cjs')
 const { registerIpc } = require('./ipc/index.cjs')
@@ -6,7 +6,9 @@ const path = require('node:path')
 const fs = require('node:fs')
 app.setName('Deskfolk')
 // One visible office per Windows profile. Test profiles use separate user-data directories.
-if (!app.requestSingleInstanceLock()) app.quit()
+const background = process.argv.includes('--studio-mcp-background')
+const testing = !app.isPackaged && process.argv.includes('--deskfolk-test-hidden')
+if (!app.requestSingleInstanceLock({ background })) app.quit()
 else
   app
     .whenReady()
@@ -40,16 +42,44 @@ else
         },
       })
       win.on('page-title-updated', (e) => e.preventDefault())
-      app.on('second-instance', () => {
+      const reveal = () => {
         if (win.isDestroyed()) return
         if (win.isMinimized()) win.restore()
         win.show()
         win.focus()
+      }
+      app.on('second-instance', (_, argv, cwd, data) => {
+        if (!data?.background) reveal()
       })
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       win.webContents.on('will-navigate', (e) => e.preventDefault())
-      if (app.isPackaged || !process.argv.includes('--deskfolk-test-hidden'))
-        win.once('ready-to-show', () => win.show())
+      if (!testing && !background) win.once('ready-to-show', reveal)
+      let quitting = false,
+        tray,
+        closePipe,
+        lastCount = 0
+      let pipeState = '未配对'
+      const openTasks = () => {
+        reveal()
+        if (!win.isDestroyed())
+          win.webContents.send('deskfolk:workspace:event', { openTasks: true })
+      }
+      if (!testing) {
+        tray = new Tray(path.join(__dirname, '..', 'app.ico'))
+        tray.setToolTip('Deskfolk · AI Studio')
+        tray.on('double-click', reveal)
+        tray.setContextMenu(
+          Menu.buildFromTemplate([
+            { label: '打开 Studio', click: reveal },
+            { label: '团队任务', click: openTasks },
+            { type: 'separator' },
+            { label: '退出 Studio', click: () => app.quit() },
+          ]),
+        )
+      }
+      app.on('before-quit', () => {
+        quitting = true
+      })
       let home = path.join(__dirname, '..', 'dist/index.html')
       if (!app.isPackaged && process.argv.includes('--deskfolk-dev')) {
         const { createServer } = await import('vite')
@@ -99,6 +129,21 @@ else
             : undefined,
         storage: safeStorage,
         publish: (event) => {
+          if (event.toolPrompt && event.team && !testing && !win.isVisible()) reveal()
+          if (event.team && tray) {
+            const count = database.db
+              .prepare(
+                "SELECT COUNT(*) n FROM team_tasks WHERE state IN ('pending_approval','review','interrupted','blocked','install_failed')",
+              )
+              .get().n
+            tray.setToolTip('Deskfolk · AI Studio' + (count ? ' · ' + count + ' 项待处理' : ''))
+            if (count > lastCount && !win.isVisible() && tray.displayBalloon)
+              tray.displayBalloon({
+                title: 'Studio 团队任务',
+                content: count + ' 项待处理，点击查看',
+              })
+            lastCount = count
+          }
           if (!win.isDestroyed()) win.webContents.send('deskfolk:workspace:event', event)
         },
         pick: async (multiple = false) => {
@@ -109,6 +154,7 @@ else
         },
         confirm: async (message, detail) => {
           if (win.isDestroyed()) return false
+          if (!testing && !win.isVisible()) reveal()
           const result = await dialog.showMessageBox(win, {
             type: 'question',
             message,
@@ -120,8 +166,63 @@ else
           return result.response === 1
         },
       })
-      const unregister = registerIpc(win, home, studio, database.storage, workspace)
+      tray?.on('balloon-click', openTasks)
+      const startPipe = () => {
+        closePipe?.()
+        pipeState = '启动中'
+        closePipe = require('./team/transport.cjs').listen(
+          app.getPath('userData'),
+          workspace.callTeam,
+          (s) => {
+            pipeState = s
+            if (!win.isDestroyed()) win.webContents.send('deskfolk:workspace:event', { team: true })
+          },
+        )
+      }
+      if (
+        !testing &&
+        database.db.prepare('SELECT id FROM mcp_clients WHERE revoked IS NULL LIMIT 1').get()
+      )
+        startPipe()
+      const unregister = registerIpc(win, home, studio, database.storage, {
+        ...workspace,
+        async dispatch(op, d) {
+          if (op === 'teamRestart') {
+            startPipe()
+            return
+          }
+          const result = await workspace.dispatch(op, d)
+          if (op === 'teamOutput' && d.reveal) {
+            require('electron').shell.showItemInFolder(result.target)
+            return
+          }
+          if (op === 'teamDashboard') return { ...result, pipeState }
+          if (op === 'teamPair') {
+            if (pipeState !== '在线') startPipe()
+            const bridge = app.isPackaged
+              ? path.join(process.resourcesPath, 'mcp', 'server.cjs')
+              : path.join(app.getAppPath(), 'mcp', 'server.cjs')
+            const params = app.isPackaged
+              ? []
+              : [
+                  app.getAppPath(),
+                  ...(process.argv.includes('--deskfolk-dev') ? ['--deskfolk-dev'] : []),
+                ]
+            return require('../mcp/config.cjs').formats({
+              command: process.execPath,
+              args: [bridge, app.getPath('userData'), process.execPath, ...params],
+              env: { ELECTRON_RUN_AS_NODE: '1', STUDIO_MCP_TOKEN: result.token },
+            })
+          }
+          return result
+        },
+      })
       win.on('close', (e) => {
+        if (!testing && !quitting) {
+          e.preventDefault()
+          win.hide()
+          return
+        }
         if (
           (studio.busy || workspace?.busy) &&
           dialog.showMessageBoxSync(win, {
@@ -132,10 +233,14 @@ else
             defaultId: 0,
             cancelId: 0,
           }) === 0
-        )
+        ) {
+          quitting = false
           e.preventDefault()
+        }
       })
       win.on('closed', () => {
+        closePipe?.()
+        tray?.destroy()
         workspace?.close()
         studio.stop()
         unregister()

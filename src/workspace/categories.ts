@@ -21,6 +21,7 @@ const skills: Rule[] = [
   ['文档与写作', /doc|writ|pdf|slides|文档|写作|报告/i],
 ]
 const servers: Rule[] = [
+  ['时间与时区', /(?:^|[\s_/-])(?:mcp-server-time|time|timezone)(?:$|[\s_.-])|时区/i],
   ['研发协作', /git|issue|jira|linear|devops|研发/i],
   ['浏览器', /playwright|puppeteer|chrome|browser|浏览器/i],
   ['文件与文档', /file|drive|docs|notion|文件|文档/i],
@@ -29,6 +30,7 @@ const servers: Rule[] = [
   ['沟通协作', /slack|mail|lark|teams|飞书|钉钉|邮件/i],
 ]
 const tools: Rule[] = [
+  ['时间与时区', /^(get_current_time|convert_time|get_time_ago)$|\btime\s?zones?\b|时区/i],
   ['代码审查', /pull[_-]?request|merge[_-]?request|review|代码审查/i],
   ['任务与问题', /issue|task|ticket|todo|milestone|任务|工单/i],
   ['仓库与代码', /repo|commit|branch|code|git|release|仓库|分支/i],
@@ -43,8 +45,67 @@ function match(rules: Rule[], name: string, description = '') {
   return find(name) || find(description) || '未分类'
 }
 export const skillCategory = (s: Skill) => s.category || match(skills, s.name, s.description)
-export const serverCategory = (s: Server) => s.category || match(servers, s.name, s.address)
 export const toolCategory = (t: Server['tools'][number]) => match(tools, t.name, t.description)
+export function serverCategory(s: Server) {
+  if (s.category) return s.category
+  const group = match(servers, s.name, s.address)
+  if (group !== '未分类') return group
+  const kinds = new Set(s.tools.map(toolCategory))
+  return kinds.size === 1 && kinds.has('时间与时区') ? '时间与时区' : group
+}
+
+type Tool = Server['tools'][number]
+// These are display labels only. Tool IDs, descriptions sent to the model and grants stay intact.
+const purposes = new Map<string, [string, string?]>([
+  ['get_current_time', ['查询当地时间', '查询指定时区现在的日期和时间，例如东京现在几点。']],
+  [
+    'convert_time',
+    ['跨时区换算', '把一个时区的时间换算成另一个时区的当地时间，例如从北京换算到纽约。'],
+  ],
+  [
+    'get_time_ago',
+    ['推算过去的时间', '在指定时区按天、小时、分钟或秒往前推算，例如查看伦敦 3 小时前的时间。'],
+  ],
+  ['list_issues', ['列出问题']],
+  ['create_issue', ['新建问题']],
+  ['review_pull_request', ['审查合并请求']],
+  ['search_repositories', ['搜索代码仓库']],
+  ['list_commits', ['查看提交记录']],
+  ['get_file', ['获取文件']],
+  ['read_file', ['读取文件']],
+  ['read_text_file', ['读取文本文件']],
+  ['write_file', ['写入文件']],
+  ['edit_file', ['编辑文件']],
+  ['list_directory', ['列出目录内容']],
+  ['search_files', ['搜索文件']],
+  ['browser_navigate', ['打开网页']],
+  ['browser_take_screenshot', ['截取网页画面']],
+  ['browser_click', ['点击网页元素']],
+  ['fetch', ['获取网页内容']],
+])
+export function describeGrant(grant: string) {
+  const title = purposes.get(grant.split(' / ').at(-1) || '')?.[0]
+  return title ? title + '（' + grant + '）' : grant
+}
+export function toolPurpose(tool: Pick<Tool, 'name' | 'description'>) {
+  const [title, explanation] = purposes.get(tool.name) ?? []
+  return {
+    title,
+    text: explanation || tool.description.trim() || (title ? '' : '服务未提供工具说明'),
+  }
+}
+export function servicePurpose(server: Pick<Server, 'tools'>) {
+  const actions = new Set<string>()
+  for (const tool of server.tools) {
+    const { title } = toolPurpose(tool)
+    const original = tool.description.trim().split(/[。\n]|\.\s/)[0]
+    const label = title || original || tool.name
+    actions.add(label.length > 36 ? label.slice(0, 36) + '…' : label)
+    if (actions.size > 3) break
+  }
+  if (!actions.size) return '尚未同步工具，暂时无法说明用途。'
+  return [...actions].slice(0, 3).join('、') + (actions.size > 3 ? '等' : '')
+}
 export function categoryNames(type: 'skill' | 'server', items: { category: string }[]) {
   return [
     ...new Set([

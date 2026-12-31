@@ -1,0 +1,9 @@
+[mcp_servers.studio]
+command = "node"
+args = ["C:/Apps/Deskfolk/resources/mcp/server.cjs"]
+startup_timeout_sec = 30
+tool_timeout_sec = 90
+
+[mcp_servers.studio.env]
+STUDIO_MCP_TOKEN = "REPLACE_WITH_PRIVATE_PAIRING_TOKEN"
+STUDIO_EXE = "C:/Apps/Deskfolk/Deskfolk.exe"

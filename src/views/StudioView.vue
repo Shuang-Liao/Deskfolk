@@ -35,6 +35,13 @@ import Workspace from '../workspace/Workspace.vue'
 import Chat from '../workspace/Chat.vue'
 import { Settings2 } from 'lucide-vue-next'
 import { data } from '../workspace/state'
+import {
+  focusTask,
+  memberStage,
+  memberStatus,
+  workByEmployee,
+  labels,
+} from '../workspace/teamProgress'
 import type { Panel } from '../types/studio'
 import { useLive } from '../composables/useLive'
 import type { Person } from '../types/person'
@@ -90,8 +97,16 @@ const {
 } = usePanel(
   () => team.value.length,
   (visible) => scene.value?.pause(visible || outside.value || workspaceOpen.value),
+  desktop ? () => workspace.value?.showTask(focusTask.value?.id ?? '') : undefined,
 )
 const blocked = computed(() => !!panel.value || workspaceOpen.value)
+watch(team, (next, previous) => {
+  if (!desktop || !['person', 'edit'].includes(panel.value)) return
+  const id = previous[selected.value]?.id
+  const index = next.findIndex((p) => p.id === id)
+  if (index < 0) display()
+  else selected.value = index
+})
 watch([blocked, outside, scene], () => scene.value?.pause(blocked.value || outside.value), {
   flush: 'post',
 })
@@ -135,11 +150,43 @@ const stations = computed(() => {
       data.threads.filter((t) => data.busy.includes(t.id)).map((t) => t.employee),
     )
     data.staff.forEach((person, i) => {
-      if (busy.has(person.id)) {
+      all[i].status = '待命'
+      const assignment = workByEmployee.value.get(person.id)?.[0]
+      if (assignment) {
+        const { task, person: work } = assignment
+        all[i].role = work.role
+        all[i].status = memberStatus(work)
+        all[i].work = {
+          taskId: task.id,
+          title: task.goal,
+          done: work.done,
+          total: work.total,
+          step: memberStage(work)
+            .replace('正在等待模型回复', '等待模型')
+            .replace('正在撰写成果', '撰写成果')
+            .replace('正在准备上下文', '准备中'),
+          job: work.job,
+          upstream: work.upstream,
+          detail: [memberStage(work), work.job, work.instruction].filter(Boolean).join(' · '),
+        }
+      }
+      if (busy.has(person.id) && !assignment) {
         all[i].status = '工作中'
         all[i].aiBusy = true
       }
     })
+    const task = focusTask.value
+    if (task) {
+      const boss = all[team.value.length]
+      boss.status = labels[task.state]
+      boss.work = {
+        taskId: task.id,
+        title: task.goal,
+        detail: boss.status,
+        done: task.done,
+        total: task.total,
+      }
+    }
   }
   const p = town.project
   if (p && p.stage < p.team.length) {
@@ -179,7 +226,11 @@ onMounted(() => {
     if (ticks % 5 === 2 && !blocked.value && !demo.meeting && !outside.value && !scene.value?.fp) {
       const candidates = team.value
         .map((_, i) => i)
-        .filter((i) => !['工作中', '会议中', '模拟协作'].includes(stations.value[i].status))
+        .filter(
+          (i) =>
+            !stations.value[i].work &&
+            !['工作中', '会议中', '模拟协作'].includes(stations.value[i].status),
+        )
       if (!candidates.length) return
       const i = candidates[Math.floor(Math.random() * candidates.length)]
       const j = i % 4 === 3 ? i - 1 : i + 1
@@ -205,6 +256,8 @@ onBeforeUnmount(() => {
 const progress = computed(() => {
   const i = selected.value
   const status = stations.value[i].status
+  const work = stations.value[i].work
+  if (work) return [work.title, work.detail, '交付 ' + work.done + '/' + work.total].join(' · ')
   if (stations.value[i].aiBusy) return tr('正在工作中，点「会话」可查看进行中的任务。')
   if (live.value && !desktop) {
     const screen = screens.value[i]
@@ -295,6 +348,7 @@ function restartDemo() {
       :panel-open="blocked"
       @show="show"
       @open="interact"
+      @task="(id, index) => workspace?.showTask(id, team[index]?.id)"
       @locate="go"
       @toggle-meeting="changeMeeting"
     />
@@ -311,7 +365,9 @@ function restartDemo() {
       @shop="openShop"
       @locate="go"
     />
-    <div v-if="outside && message" class="toast glass" role="status">{{ tr(message) }}</div>
+    <div v-if="outside && message" class="toast glass" role="status">
+      {{ tr(message) }}
+    </div>
     <PanelShell v-if="panel" :panel="panel" :live="live" @close="show()">
       <template v-if="employee" #heading>
         <div class="desk-id">
@@ -322,6 +378,13 @@ function restartDemo() {
             }}</small
           >
         </div>
+        <button
+          v-if="stations[selected]?.work"
+          class="desk-edit"
+          @click="workspace?.showTask(stations[selected].work!.taskId, employee.id)"
+        >
+          查看成果
+        </button>
         <button class="desk-edit" title="配置员工" @click="manage('employee', employee.id)">
           <Settings2 />配置员工
         </button>
@@ -385,7 +448,7 @@ function restartDemo() {
         @save="save"
       />
       <TaskPanel
-        v-else-if="panel === 'task' || panel === 'meeting'"
+        v-else-if="!desktop && (panel === 'task' || panel === 'meeting')"
         :panel="panel"
         :demo="demo"
         :team="team"

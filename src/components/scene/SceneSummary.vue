@@ -5,6 +5,7 @@ import { UsersRound, ChevronRight, ClipboardList } from 'lucide-vue-next'
 import { issue, stages } from '../../constants/demo'
 import { OFFICE, STAFF_COUNT, places } from '../../constants/studio'
 import { useLive } from '../../composables/useLive'
+import { focusTask } from '../../workspace/teamProgress'
 import type { Panel, Workstation } from '../../types/studio'
 
 const { live, connected, pending, task, screens, state } = useLive()
@@ -21,6 +22,13 @@ const emit = defineEmits<{ show: [panel: Panel] }>()
 const desktop = !!window.studio?.workspace
 const working = computed(() => props.stations.filter((s) => s.status === '工作中').length)
 const summary = computed(() => {
+  if (desktop && focusTask.value) {
+    const others = props.stations.slice(0, -places.length).filter((s) => s.status !== '工作中')
+    const assigned = others.filter((s) => s.work).length
+    return [assigned && assigned + ' 在组', others.length - assigned + ' 待命']
+      .filter(Boolean)
+      .join(' · ')
+  }
   if (!live.value || desktop)
     return props.stations.filter((s) => s.status === '待命').length + ' 待命'
   if (!connected.value) return state.value.connection
@@ -74,7 +82,11 @@ const summary = computed(() => {
       ><b class="missionText">{{ live ? title : tr(issue) }}</b></span
     ><ChevronRight />
   </button>
-  <button v-if="live && task && !fp" class="realCaption glass" @click="emit('show', 'task')">
+  <button
+    v-if="live && task && !fp && !(desktop && focusTask)"
+    class="realCaption glass"
+    @click="emit('show', 'task')"
+  >
     <small
       >{{
         tr(

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { groups, serverCategory, toolCategory } from './categories'
+import { groups, serverCategory, toolCategory, servicePurpose, toolPurpose } from './categories'
 import CategoryEditor from './CategoryEditor.vue'
 import ModelPicker from './ModelPicker.vue'
 import type { ModelSettings } from './state'
@@ -187,6 +187,7 @@ defineExpose({ dialogTitle, back })
           <div class="ws-entry" v-for="c in group.items" :key="c.id">
             <div class="grow">
               <strong>{{ c.name }}</strong> <small>{{ c.kind }}</small>
+              <p>{{ servicePurpose(c) }}</p>
               <p>{{ c.tools.length }} 项工具 · {{ c.trusted.length }} 项可信只读</p>
               <small v-if="c.hasSecret">密钥 ••••••••</small>
             </div>
@@ -320,7 +321,8 @@ defineExpose({ dialogTitle, back })
               :value="t.name"
               v-model="d.trusted"
             /><span
-              >{{ t.name }}<small>{{ t.description }}</small></span
+              >{{ toolPurpose(t).title }} {{ t.name
+              }}<small :title="t.description">{{ toolPurpose(t).text }}</small></span
             ></label
           >
         </details>

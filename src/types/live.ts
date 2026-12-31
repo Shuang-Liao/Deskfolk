@@ -54,6 +54,9 @@ export interface CodexBridge {
         reply: number
         progress?: string
         started?: boolean
+        team?: boolean
+        toolPrompt?: boolean
+        openTasks?: boolean
         finished?: boolean
       }) => void,
     ) => () => void

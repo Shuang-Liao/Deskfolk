@@ -1,4 +1,5 @@
 const path = require('node:path')
+const fs = require('node:fs')
 const { DatabaseSync } = require('node:sqlite')
 const { migrate } = require('./migrate.cjs')
 const { employeeRepository } = require('../repositories/employee.cjs')
@@ -15,10 +16,17 @@ function openDatabase(dataDir) {
     if (
       initialized &&
       db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v === 1 &&
-      !require('node:fs').existsSync(backup)
+      !fs.existsSync(backup)
     ) {
       db.prepare('VACUUM INTO ?').run(backup)
     }
+    const beforeTeam = path.join(dataDir, 'studio-before-team.db')
+    if (
+      initialized &&
+      db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v <= 7 &&
+      !fs.existsSync(beforeTeam)
+    )
+      db.prepare('VACUUM INTO ?').run(beforeTeam)
     migrate(db)
     const sessions = sessionRepository(db)
     sessions.importLegacy(dataDir)

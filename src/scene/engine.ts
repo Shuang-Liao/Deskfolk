@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { town } from '../composables/town'
 import { attendees as defaultAttendees } from '../constants/demo'
-import type { Gesture } from '../types/studio'
+import type { Gesture, Workstation } from '../types/studio'
 import type { Screen } from '../types/live'
 import type { Person } from '../types/person'
 import { createCamera } from './camera'
@@ -10,6 +10,7 @@ import { createSigns, updateDisplays, updateSigns } from './helpers/displays'
 import { group } from './helpers/geometry'
 import { shadow } from './helpers/textures'
 import { layoutFor } from './layout'
+import { teamActivity } from './teamActivity'
 import { human } from './models/human'
 import { office } from './models/room'
 import { addLights, createRenderer } from './renderer'
@@ -37,6 +38,7 @@ export function createWorld(
   addLights(scene)
   scene.userData.lowDetail = software
   const { blocks, displays, shell, decorate, deck, setSky } = office(scene, layout)
+  const desks = real ? teamActivity(scene, layout) : undefined
   // Overhead name boards are only visible inside the room.
   let signs: ReturnType<typeof createSigns> | undefined
   let updateBoards = () => {}
@@ -166,23 +168,28 @@ export function createWorld(
     if (first) controls.walk(paused ? 0 : dt, t)
     else boss?.animate(t, false)
     visit(t)
-    workers.forEach((h, i) =>
+    workers.forEach((h, i) => {
+      const desk = desks?.frame(i, t)
+      const reporting = desk?.report && t - desk.report < 2.1 && !reaction && !social
       h.animate(
         t,
         active.includes(i),
         false,
         meetingNow && attendees.includes(i),
-        [1, 6, 11].includes(i),
+        !desk && [1, 6, 11].includes(i),
         reaction?.index === i
           ? reaction.action
-          : social?.i === i && social.kind !== 2
-            ? social.kind === 0
-              ? 'coffee'
-              : 'wave'
-            : undefined,
-        social?.i === i ? t - social.start : elapsed,
-      ),
-    )
+          : reporting
+            ? 'wave'
+            : social?.i === i && social.kind !== 2
+              ? social.kind === 0
+                ? 'coffee'
+                : 'wave'
+              : undefined,
+        social?.i === i ? t - social.start : reporting && desk ? t - desk.report : elapsed,
+        desk?.look,
+      )
+    })
     graphics.draw(
       scene,
       reaction ? closeUp(reaction) : first ? camera.eye : camera.map,
@@ -251,6 +258,7 @@ export function createWorld(
       meeting: boolean,
       screens?: Screen[],
       participants = defaultAttendees,
+      stations?: Workstation[],
     ) {
       attendees = participants
       if (meetingNow !== meeting) renderer.shadowMap.needsUpdate = true
@@ -270,7 +278,9 @@ export function createWorld(
         if (signs) updateSigns(signs, people, states, titles, screens)
       }
       updateBoards()
-      updateDisplays(displays, people, states, titles, real, screens)
+      updateDisplays(displays, people, states, titles, real, screens, stations)
+      if (social && stations?.[social.i]?.work) endActivity()
+      if (stations) desks?.sync(people, stations)
       active = states.map((s, i) => (s === '工作中' || s === '模拟协作' ? i : -1))
       dirty = true
     },

@@ -1,0 +1,10 @@
+- id: mcp-studio
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: studio
+    transport: stdio
+    command: "node"
+    args: ["C:/Apps/Deskfolk/resources/mcp/server.cjs"]
+    env: {"STUDIO_MCP_TOKEN":"REPLACE_WITH_PRIVATE_PAIRING_TOKEN","STUDIO_EXE":"C:/Apps/Deskfolk/Deskfolk.exe"}
+    startupTimeoutMs: 30000
+    toolCallTimeoutMs: 90000
