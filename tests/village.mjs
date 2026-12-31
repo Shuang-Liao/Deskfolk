@@ -1,3 +1,4 @@
+import { openTown } from './desktop-town.mjs'
 import { _electron as electron } from 'playwright-core'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -11,7 +12,6 @@ const app = await electron.launch({
     '--user-data-dir=' + user,
     '.',
     '--deskfolk-dev',
-    '--deskfolk-demo',
     '--deskfolk-test-hidden',
   ],
 })
@@ -32,7 +32,7 @@ try {
   }
   const street = w.locator('.village')
   const esc = () => w.keyboard.press('Escape')
-  await w.locator('.pin').first().waitFor()
+  await openTown(w, 5)
   await button('第一人称')
   await w.keyboard.down('s')
   await street.waitFor()

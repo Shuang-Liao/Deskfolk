@@ -25,9 +25,6 @@ function registerIpc(win, home, studio, storage, workspace) {
         return { error: e.message || '操作失败' }
       }
     })
-    return () => {
-      for (const channel of channels) ipcMain.removeHandler(channel)
-    }
   }
   const themes = themeRepository(
     path.join(app.getPath('userData'), 'themes'),
@@ -39,10 +36,12 @@ function registerIpc(win, home, studio, storage, workspace) {
   handle('deskfolk:themes:images', themes.images)
   handle('deskfolk:themes:create', themes.create)
   handle('deskfolk:themes:open', async () => shell.openPath(await themes.open()))
-  handle('deskfolk:storage:load', storage.load)
+  handle('deskfolk:storage:load', workspace ? storage.loadDesktop : storage.load)
   handle('deskfolk:storage:saveTown', storage.saveTown)
-  handle('deskfolk:storage:initialize', storage.initialize)
-  handle('deskfolk:storage:updateEmployee', storage.updateEmployee)
+  if (!workspace) {
+    handle('deskfolk:storage:initialize', storage.initialize)
+    handle('deskfolk:storage:updateEmployee', storage.updateEmployee)
+  }
   handle('deskfolk:storage:setPreference', storage.setPreference)
   handle('deskfolk:codex', async (op, args) => {
     try {

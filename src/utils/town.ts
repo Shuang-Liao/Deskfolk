@@ -2,7 +2,16 @@ import { createLife } from '../game/life'
 import { STAFF_COUNT } from '../constants/studio'
 import type { Gesture } from '../types/studio'
 
-type Project = { title: string; team: number[]; stage: number; event: number }
+// Numbers refer exclusively to legacy/browser slots. Desktop keys never encode a desk position.
+export type Member = number | `ai:${number}`
+export type Project = { title: string; team: Member[]; stage: number; event: number }
+export const createGrowth = () => ({
+  xp: 0,
+  skills: [] as number[],
+  bond: { score: 0, day: '', done: [] as Gesture[] },
+})
+export type Growth = ReturnType<typeof createGrowth>
+
 export const createTown = () => ({
   notes: [] as { text: string; done: boolean }[],
   life: createLife(),
@@ -23,11 +32,11 @@ export const createTown = () => ({
   day: 0,
   owned: [] as number[],
   paid: [] as string[],
-  people: Array.from({ length: STAFF_COUNT }, () => ({
-    xp: 0,
-    skills: [] as number[],
-    bond: { score: 0, day: '', done: [] as Gesture[] },
-  })),
+  people: Array.from({ length: STAFF_COUNT }, createGrowth),
+  staffGrowth: {} as Record<string, Growth>,
+  desktopTheme: 'studio' as 'studio' | 'town',
+  legacyActivity: null as null | { event: number; project: Project | null },
+  author: null as Member | null,
   event: -1,
   project: null as Project | null,
   log: [] as string[],

@@ -1,4 +1,4 @@
-// The engine indexes the three shared locations directly after the staff desks.
+// Fixed slots belong to the browser demo and Codex roles only. Scene locations follow the actual desks.
 export const STAFF_COUNT = 12
 export const OFFICE = STAFF_COUNT
 export const MEETING_ROOM = STAFF_COUNT + 1

@@ -34,7 +34,6 @@ else
         webPreferences: {
           preload: path.join(__dirname, 'preload.cjs'),
           backgroundThrottling: app.isPackaged || !process.argv.includes('--deskfolk-test-hidden'),
-          additionalArguments: process.argv.includes('--deskfolk-demo') ? ['--deskfolk-demo'] : [],
           nodeIntegration: false,
           contextIsolation: true,
           sandbox: true,
@@ -91,36 +90,36 @@ else
           return response === 1
         },
       })
-      const workspace = process.argv.includes('--deskfolk-demo')
-        ? null
-        : require('./workspace/index.cjs').workspace({
-            db: database.db,
-            root: app.getPath('userData'),
-            ccDirectory:
-              !app.isPackaged && process.argv.includes('--deskfolk-test-hidden')
-                ? process.env.DESKFOLK_TEST_CC_DIR
-                : undefined,
-            storage: safeStorage,
-            publish: (event) => {
-              if (!win.isDestroyed()) win.webContents.send('deskfolk:workspace:event', event)
-            },
-            pick: async () => {
-              const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] })
-              return r.canceled ? null : r.filePaths[0]
-            },
-            confirm: async (message, detail) => {
-              if (win.isDestroyed()) return false
-              const result = await dialog.showMessageBox(win, {
-                type: 'question',
-                message,
-                detail,
-                buttons: ['取消', '仅本次允许'],
-                defaultId: 0,
-                cancelId: 0,
-              })
-              return result.response === 1
-            },
+      const workspace = require('./workspace/index.cjs').workspace({
+        db: database.db,
+        root: app.getPath('userData'),
+        ccDirectory:
+          !app.isPackaged && process.argv.includes('--deskfolk-test-hidden')
+            ? process.env.DESKFOLK_TEST_CC_DIR
+            : undefined,
+        storage: safeStorage,
+        publish: (event) => {
+          if (!win.isDestroyed()) win.webContents.send('deskfolk:workspace:event', event)
+        },
+        pick: async (multiple = false) => {
+          const r = await dialog.showOpenDialog(win, {
+            properties: multiple ? ['openDirectory', 'multiSelections'] : ['openDirectory'],
           })
+          return r.canceled ? null : multiple ? r.filePaths : r.filePaths[0]
+        },
+        confirm: async (message, detail) => {
+          if (win.isDestroyed()) return false
+          const result = await dialog.showMessageBox(win, {
+            type: 'question',
+            message,
+            detail,
+            buttons: ['取消', '仅本次允许'],
+            defaultId: 0,
+            cancelId: 0,
+          })
+          return result.response === 1
+        },
+      })
       const unregister = registerIpc(win, home, studio, database.storage, workspace)
       win.on('close', (e) => {
         if (

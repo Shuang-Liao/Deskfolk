@@ -1,3 +1,4 @@
+import { openTown } from './desktop-town.mjs'
 import { _electron as electron } from 'playwright-core'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -11,7 +12,6 @@ const app = await electron.launch({
     '--user-data-dir=' + user,
     '.',
     '--deskfolk-dev',
-    '--deskfolk-demo',
     '--deskfolk-test-hidden',
   ],
 })
@@ -61,16 +61,16 @@ try {
     await button('结束钓鱼')
     console.log(name + ' OK')
   }
-  await w.locator('.pin').first().waitFor()
+  await openTown(w, 0)
   await button('溪桥街')
   await picture('pine')
-  await button('切换至月灯港')
+  await w.locator('.theme-choice select').selectOption('town:harbor')
   await picture('harbor')
   await button('探险 · 湖畔钓鱼 →')
   await w.locator('.wilds').waitFor()
   await map()
   await picture('moonlake')
-  await button('切换至松野谷')
+  await w.locator('.theme-choice select').selectOption('town')
   await picture('lake')
   await w.keyboard.press('m')
   await w.keyboard.down('d')
@@ -78,7 +78,7 @@ try {
   await w.keyboard.up('d')
   await picture('explore')
   await cast('北栈桥', true)
-  await button('切换至月灯港')
+  await w.locator('.theme-choice select').selectOption('town:harbor')
   await cast('南栈桥')
   await visit('渔夫阿屿')
   await button('领取奖励')
@@ -93,7 +93,7 @@ try {
   await w.locator('.wilds[aria-label=星岩谷]').waitFor()
   await map()
   await picture('moonridge')
-  await button('切换至松野谷')
+  await w.locator('.theme-choice select').selectOption('town')
   await picture('ridge')
   for (const mineral of ['浅蓝晶', '蜜蜡石', '日光石', '霜晶']) {
     await visit(mineral)
@@ -108,7 +108,7 @@ try {
   await esc()
   await visit('山间营地')
   await button('回街上')
-  await button('切换至月灯港')
+  await w.locator('.theme-choice select').selectOption('town:harbor')
   await button('← 回办公室')
   await picture('night-office')
   const saved = await storage()

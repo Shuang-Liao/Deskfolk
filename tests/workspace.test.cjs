@@ -199,13 +199,20 @@ test('v4 migration preserves populated desks, threads, messages and tool runs', 
     INSERT INTO connections(id,name,kind,url,models) VALUES(7,'Legacy','chat','https://example.org','["test"]');
     INSERT INTO staff_profiles(id,name,role,style,prompt,connection,model) VALUES(4,'person','role',1,'prompt',7,'test');
     INSERT INTO staff_desks VALUES(4,0);
-    INSERT INTO conversations(id,employee,connection,model,title,opened,created) VALUES(9,4,7,'test','title',1,1);
+    INSERT INTO projects(id,path) VALUES(1,'workspace-directory'),(2,'unrelated-directory');
+    INSERT INTO conversations(id,employee,project,connection,model,title,opened,created) VALUES(9,4,1,7,'test','title',1,1);
     INSERT INTO messages(id,conversation,role,content,state,created) VALUES(12,9,'assistant','answer','done',1);
     INSERT INTO tool_runs(id,message,name,state,created) VALUES(1,12,'tool','done',1);
   `)
   migrate(db)
   const repo = repository(db, vault({}))
   assert.equal(repo.snapshot().staff[0].connection, 7)
+  assert.equal(repo.snapshot().activeProject, null)
+  assert.deepEqual(
+    repo.snapshot().projects.map((p) => p.path),
+    ['workspace-directory'],
+  )
+  assert.equal(repo.thread(9).project, 1)
   assert.equal(repo.thread(9).connection_name, 'Legacy')
   repo.remove('connection', 7)
   assert.equal(repo.staff(4).connection, null)
@@ -691,4 +698,99 @@ test('stream survives reopening mid-turn and stop preserves partial text', async
   const last = (await call('select', { id })).messages.at(-1)
   assert.equal(last.state, 'interrupted')
   assert.match(last.content, /partial/)
+})
+
+test('local Codex discovery fills an existing default-only connection without changing assignments', async (t) => {
+  let sent
+  const f = fixture(t, {
+    modelDiscovery: async () => [
+      { id: 'available', levels: ['low', 'high'] },
+      { id: 'available', levels: ['low', 'high'] },
+    ],
+    provider: async ({ model, delta }) => {
+      sent = model
+      delta('OK')
+    },
+  })
+  const id = await f.call('saveConnection', { name: 'Local', kind: 'codex', models: ['default'] })
+  const employee = await f.call('saveStaff', { ...staff, connection: id, model: 'default' })
+  const thread = await f.call('createThread', { employee, connection: id, model: 'default' })
+  const catalog = await f.call('syncCodexModels', { id })
+  assert.deepEqual(catalog.models, ['default', 'available'])
+  assert.deepEqual(catalog.preferences.available.levels, ['low', 'high'])
+  await f.call('test', { id, model: 'available' })
+  assert.equal(sent, 'available')
+  const restored = await f.reset().call('snapshot')
+  assert.deepEqual(restored.connections[0].models, catalog.models)
+  assert.equal(restored.staff[0].model, 'default')
+  assert.equal(restored.threads.find((item) => item.id === thread).model, 'default')
+})
+test('local Codex discovery does not overwrite concurrent edits or modify a remote provider', async (t) => {
+  const deferred = Promise.withResolvers()
+  const f = fixture(t, { modelDiscovery: () => deferred.promise })
+  const id = await f.call('saveConnection', { name: 'Local', kind: 'codex', models: ['default'] })
+  const pending = f.call('syncCodexModels', { id })
+  await f.call('saveConnection', { id, name: 'Local', kind: 'codex', models: ['chosen'] })
+  deferred.resolve([{ id: 'available' }])
+  await assert.rejects(pending, /已变更/)
+  assert.deepEqual((await f.call('snapshot')).connections[0].models, ['chosen'])
+  const remote = await f.call('saveConnection', connection)
+  await assert.rejects(f.call('syncCodexModels', { id: remote }), /本机 Codex/)
+})
+
+test('project imports persist independently of threads and overrides never retarget messages', async (t) => {
+  let folders
+  const reads = []
+  const seen = []
+  const f = fixture(t, {
+    pick: async (multi) => (multi ? folders : null),
+    provider: async (o) => {
+      seen.push(o.messages)
+      reads.push(await o.invoke('project_read', { file: 'test.txt' }, 'read'))
+      o.delta('完成')
+    },
+  })
+  const { call, root } = f
+  folders = ['A', 'B'].map((name) => path.join(root, name))
+  folders.forEach((folder) => {
+    fs.mkdirSync(folder)
+    fs.writeFileSync(path.join(folder, 'test.txt'), path.basename(folder))
+  })
+  const [a, b] = await call('importProjects')
+  assert.deepEqual(await call('importProjects'), [a, b])
+  assert.equal((await call('snapshot')).activeProject, null)
+  assert.equal((await call('snapshot')).projects.length, 2)
+  await call('activateProject', { id: a })
+  const c = await call('saveConnection', connection)
+  const employee = await call('saveStaff', { ...staff, connection: c })
+  const other = await call('saveStaff', { ...staff, connection: c })
+  const opts = { employee, connection: c, model: 'test' }
+  const first = await call('createThread', opts)
+  await call('send', { id: first, text: '仅限 A' })
+  const second = await call('createThread', { ...opts, project: b })
+  await call('send', { id: second, text: '仅限 B' })
+  assert(!JSON.stringify(seen[1]).includes('仅限 A'))
+  const third = await call('createThread', { ...opts, employee: other })
+  const plain = await call('createThread', { ...opts, project: null })
+  assert.equal(f.repo.thread(first).project, a)
+  assert.equal(f.repo.thread(second).project, b)
+  assert.equal(f.repo.thread(third).project, a)
+  assert.equal(f.repo.thread(plain).project, null)
+  await assert.rejects(call('activateProject', { id: 9876 }))
+  assert.equal((await call('snapshot')).activeProject, a)
+  await call('activateProject', { id: b })
+  const next = f.reset()
+  assert.equal((await next.call('snapshot')).activeProject, b)
+  assert.equal(next.repo.thread(first).directory, fs.realpathSync(folders[0]))
+  await next.call('removeProject', { id: b })
+  assert.equal((await next.call('snapshot')).activeProject, null)
+  await assert.rejects(next.call('send', { id: second, text: '不可发送' }))
+  await assert.rejects(next.call('createThread', { ...opts, project: b }))
+  assert.equal((await next.call('select', { id: second })).messages[0].content, '仅限 B')
+  assert.deepEqual(await next.call('importProjects'), [a, b])
+  await next.call('send', { id: second, text: '继续 B' })
+  assert(!JSON.stringify(seen[2]).includes('仅限 A'))
+  await next.call('activateProject', { id: b })
+  await next.call('send', { id: first, text: '继续 A' })
+  assert.deepEqual(reads, ['A', 'B', 'B', 'A'])
 })

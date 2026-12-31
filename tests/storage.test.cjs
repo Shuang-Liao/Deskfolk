@@ -29,6 +29,28 @@ const team = Array.from({ length: 12 }, (_, style) => ({
   style,
 }))
 const seed = { team, preferences: { live: true } }
+test('Desktop saves town preferences without creating any demo desks', (t) => {
+  const { open } = fixture(t)
+  const { storage } = open()
+  assert.deepEqual(storage.loadDesktop().employees, [])
+  assert.equal(storage.loadDesktop().progress, null)
+  const progress = {
+    desktopTheme: 'town',
+    themeId: 'harbor',
+    people: Array(12).fill({ xp: 0 }),
+    paid: [],
+  }
+  storage.saveTown(progress)
+  const db = open()
+  assert.deepEqual(db.storage.loadDesktop().progress, progress)
+  assert.equal(db.storage.load(), null)
+  assert.equal(db.db.prepare('SELECT COUNT(*) AS n FROM staff_profiles').get().n, 0)
+  db.storage.initialize(seed)
+  assert.equal(db.storage.load().employees.length, 12)
+  assert.deepEqual(db.storage.loadDesktop().employees, [])
+  assert.deepEqual(db.storage.loadDesktop().progress, progress)
+})
+
 test('SQLite initializes once and keeps employee identities, slots and preferences after restart', (t) => {
   const { open } = fixture(t)
   const { storage } = open()

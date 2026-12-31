@@ -11,8 +11,8 @@ import {
   Undo2,
   UsersRound,
 } from 'lucide-vue-next'
-import { chartValues, FRONTEND, TESTER } from '../../constants/demo'
-import { MEETING_ROOM, OFFICE, panelTitles } from '../../constants/studio'
+import { chartValues } from '../../constants/demo'
+import { panelTitles } from '../../constants/studio'
 import type { DemoTask } from '../../types/studio'
 import type { Person } from '../../types/person'
 
@@ -44,13 +44,25 @@ const emit = defineEmits<{
     <p v-if="demo.phase >= 2">{{ tr('十项同屏 · 模拟数据') }}</p>
   </div>
   <button v-if="panel === 'meeting'" class="primary" @click="emit('toggleMeeting')">
-    <UsersRound />{{ tr(demo.meeting ? '结束会议，返回工位' : '召集产品、前端和测试') }}
+    <UsersRound />{{
+      tr(
+        demo.meeting
+          ? '结束会议，返回工位'
+          : demo.attendees.length === 3
+            ? '召集产品、前端和测试'
+            : '召集会议',
+      )
+    }}
   </button>
   <div class="row" v-if="!demo.meeting">
-    <button class="outline" @click="emit('locate', FRONTEND)">
-      <MapPin />{{ tr('前端 ·') }} {{ tr(team[FRONTEND].name) }}</button
-    ><button class="outline" @click="emit('locate', TESTER)">
-      <MapPin />{{ tr('测试 ·') }} {{ tr(team[TESTER].name) }}
+    <button class="outline" @click="emit('locate', demo.frontend)">
+      <MapPin />{{ tr('前端 ·') }} {{ tr(team[demo.frontend].name) }}</button
+    ><button
+      v-if="demo.frontend !== demo.tester"
+      class="outline"
+      @click="emit('locate', demo.tester)"
+    >
+      <MapPin />{{ tr('测试 ·') }} {{ tr(team[demo.tester].name) }}
     </button>
   </div>
   <div v-if="demo.log.length" class="log">
@@ -75,7 +87,7 @@ const emit = defineEmits<{
       }}
     </button>
   </div>
-  <button class="outline" @click="emit('locate', panel === 'task' ? OFFICE : MEETING_ROOM)">
+  <button class="outline" @click="emit('locate', team.length + (panel === 'task' ? 0 : 1))">
     <Footprints />{{ tr('前往') }}{{ tr(panelTitles[panel]) }}
   </button>
   <p class="muted">{{ tr('仅演示任务流转，不调用 Codex，不修改 项目数据。') }}</p>

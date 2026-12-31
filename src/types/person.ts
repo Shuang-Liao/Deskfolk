@@ -1,1 +1,1 @@
-export type Person = { name: string; role: string; style: number }
+export type Person = { id?: number; name: string; role: string; style: number }

@@ -165,14 +165,14 @@ function setEffort(id: string, effort?: string) {
   padding: 7px 10px;
 }
 .model-picker .get-models {
-  background: #224851;
+  background: var(--selected);
   color: var(--aqua);
 }
 .picker-tip {
   border: 1px dashed var(--stroke);
   border-radius: 12px;
-  background: #0d2130;
-  color: #d0e4ef;
+  background: var(--sidebar);
+  color: var(--ink);
   display: grid;
   justify-items: center;
   align-content: center;
@@ -191,7 +191,7 @@ function setEffort(id: string, effort?: string) {
   scrollbar-width: thin;
   border: 1px solid var(--stroke);
   border-radius: 11px;
-  background: #0d2130;
+  background: var(--sidebar);
 }
 .model-list .ws-line,
 .model-list p {
@@ -200,7 +200,7 @@ function setEffort(id: string, effort?: string) {
 .model-heading {
   position: sticky;
   top: 0;
-  background: #173342;
+  background: var(--raised);
   z-index: 1;
 }
 .model-row + .model-row {

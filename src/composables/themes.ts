@@ -56,9 +56,21 @@ export const current = shallowRef(bases.pine)
 export const loading = ref(false)
 export const problems = ref<string[]>([])
 export const desktop = !!window.studio?.themes
-export const nextTheme = computed(() => {
-  const items = installed.value
-  return items[(items.findIndex((t) => t.id === current.value.id) + 1) % items.length]
+const workspace = !!window.studio?.workspace
+const themeKey = (id: string) => (id === 'pine' ? 'town' : 'town:' + id)
+export const selectedTheme = computed(() =>
+  workspace && town.desktopTheme === 'studio' ? 'studio' : themeKey(current.value.id),
+)
+export const themeOptions = computed(() => {
+  const en = town.locale === 'en'
+  const options = installed.value.map((item) => ({
+    key: themeKey(item.id),
+    name: themeName(item),
+    id: item.id,
+  }))
+  if (workspace)
+    options.unshift({ key: 'studio', name: en ? 'AI Studio' : 'AI 工作室', id: 'pine' })
+  return options
 })
 function parse(id: string, input: unknown, external: boolean): Theme {
   if (!input || typeof input !== 'object') throw Error()
@@ -99,12 +111,20 @@ function parse(id: string, input: unknown, external: boolean): Theme {
     colors,
   }
 }
-let revoke: string[] = []
-async function activate(item: Theme) {
-  const theme = { ...item }
+// Retain one decoded personal theme across visits to the built-ins. A rescan
+// creates new manifest objects, so it always revalidates changed files.
+let cachedCustom: { source: Theme; theme: Theme; urls: string[] } | undefined
+function clearCustom() {
+  cachedCustom?.urls.forEach((url) => URL.revokeObjectURL(url))
+  cachedCustom = undefined
+}
+async function activate(item: Theme, style: 'studio' | 'town' = 'town') {
+  const custom = !Object.hasOwn(bases, item.id)
+  const cached = cachedCustom?.source === item ? cachedCustom.theme : undefined
+  const theme = cached ?? { ...item }
   const owned: string[] = []
   try {
-    if (theme.external) {
+    if (!cached && theme.external) {
       const images = await window.studio!.themes!.images(theme.id)
       for (const key of slots) {
         const bytes = images[key]
@@ -114,7 +134,7 @@ async function activate(item: Theme) {
         theme[key] = url
       }
     }
-    if (theme.external || !Object.hasOwn(bases, theme.id)) {
+    if (custom && !cached) {
       for (const key of slots) {
         const url = theme[key]
         if (!url || (url === bases[theme.base][key] && key !== 'player')) continue
@@ -129,11 +149,14 @@ async function activate(item: Theme) {
         } else if (Math.abs(img.width / img.height - 16 / 9) > 0.02) throw Error()
       }
     }
+    if (workspace) town.desktopTheme = style
     current.value = theme
     town.moonlight = theme.base === 'harbor'
     town.themeId = theme.id
-    revoke.forEach((url) => URL.revokeObjectURL(url))
-    revoke = owned
+    if (custom && !cached) {
+      clearCustom()
+      cachedCustom = { source: item, theme, urls: owned }
+    }
     return true
   } catch {
     owned.forEach((url) => URL.revokeObjectURL(url))
@@ -142,12 +165,13 @@ async function activate(item: Theme) {
     return false
   }
 }
-export async function chooseTheme(id: string) {
-  const item = installed.value.find((t) => t.id === id)
-  if (!item || loading.value) return
+export async function selectTheme(key: string) {
+  const option = themeOptions.value.find((t) => t.key === key)
+  const item = installed.value.find((t) => t.id === option?.id)
+  if (!item || loading.value || key === selectedTheme.value) return
   loading.value = true
   try {
-    if (!(await activate(item)) && current.value.id === id) await activate(bases[item.base])
+    await activate(item, key === 'studio' ? 'studio' : 'town')
   } finally {
     loading.value = false
   }
@@ -184,10 +208,16 @@ export async function refreshThemes(make = false) {
   }
   try {
     installed.value = items
+    // Older versions could display studio controls over a night-time town.
+    if (workspace && town.desktopTheme === 'studio' && !make) {
+      await activate(bases.pine, 'studio')
+      return
+    }
     const selected = items.find((t) => t.id === wanted)
     if (!selected || !(await activate(selected)))
       await activate(bases[town.moonlight ? 'harbor' : 'pine'])
   } finally {
+    if (cachedCustom && !items.includes(cachedCustom.source)) clearCustom()
     loading.value = false
   }
 }

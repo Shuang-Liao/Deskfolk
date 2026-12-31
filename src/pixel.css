@@ -541,7 +541,7 @@ main aside .livePanel :is(.feed, .history button, textarea, select) {
     inset 0 0 0 2px var(--theme-trim),
     0 3px #20172e66;
 }
-:root[data-theme] main header :is(.palette, .switch .on) {
+:root[data-theme] main header .switch .on {
   background: var(--theme-accent);
 }
 :root[lang='en'] .brand small {

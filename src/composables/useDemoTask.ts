@@ -1,5 +1,5 @@
 import { computed, reactive, ref, type Ref } from 'vue'
-import { deliver } from './town'
+import { deliver, member, recommend, indexOfMember } from './town'
 import { FRONTEND, TESTER, issue, stages } from '../constants/demo'
 import type { Person } from '../types/person'
 import type { DemoTask, Notify, ShowPanel } from '../types/studio'
@@ -9,11 +9,29 @@ export function useDemoTask(team: Ref<Person[]>, show: ShowPanel, toast: Notify)
   const round = ref(1)
   const feedback = ref('')
   const note = ref('')
+  const assigned = ref<number[]>([])
+  const participants = computed(() =>
+    assigned.value.length
+      ? assigned.value
+      : recommend(team.value, issue).map((key) => indexOfMember(team.value, key)),
+  )
   const demo: DemoTask = reactive({
+    frontend: computed(() => participants.value.at(-2) ?? participants.value[0] ?? -1),
+    tester: computed(() => participants.value.at(-1) ?? -1),
+    attendees: participants,
     phase,
     round,
     title: computed(() => (round.value > 1 ? issue + ' · 第 ' + round.value + ' 轮' : issue)),
-    stage: computed(() => stages[phase.value]),
+    stage: computed(() => {
+      const stage = stages[phase.value]
+      const owner =
+        stage.owner === FRONTEND
+          ? demo.frontend
+          : stage.owner === TESTER
+            ? demo.tester
+            : team.value.length
+      return { ...stage, owner }
+    }),
     meeting: false,
     latest: '',
     log: [] as string[],
@@ -21,6 +39,7 @@ export function useDemoTask(team: Ref<Person[]>, show: ShowPanel, toast: Notify)
 
   function reset() {
     demo.meeting = false
+    assigned.value = []
     phase.value = 0
     round.value = 1
     feedback.value = demo.latest = note.value = ''
@@ -33,19 +52,24 @@ export function useDemoTask(team: Ref<Person[]>, show: ShowPanel, toast: Notify)
       reset()
       return
     }
+    if (!team.value.length) return
+    if (!phase.value) assigned.value = participants.value.slice()
     demo.log.push(
-      [
-        '主管已分派 · ' +
-          team.value[FRONTEND].name +
-          ' 负责前端，' +
-          team.value[TESTER].name +
-          ' 负责复核',
-        team.value[FRONTEND].name + ' 已提交十项同屏方案',
-        team.value[TESTER].name + ' 复核通过 · 1024 和 1366 宽度均可见十项',
-        '老板已验收 · 任务完成',
-      ][phase.value],
+      demo.frontend === demo.tester && phase.value === 0
+        ? '主管已分派 · ' + team.value[demo.frontend].name + ' 独立完成'
+        : [
+            '主管已分派 · ' +
+              team.value[demo.frontend].name +
+              ' 负责前端，' +
+              team.value[demo.tester].name +
+              ' 负责复核',
+            team.value[demo.frontend].name + ' 已提交十项同屏方案',
+            team.value[demo.tester].name + ' 复核通过 · 1024 和 1366 宽度均可见十项',
+            '老板已验收 · 任务完成',
+          ][phase.value],
     )
-    if (phase.value===3) deliver([FRONTEND, TESTER])
+    if (phase.value === 3)
+      deliver([member(team.value, demo.frontend), member(team.value, demo.tester)])
     phase.value++
     toast(demo.stage.description)
     if (phase.value < 3) show()
@@ -59,7 +83,7 @@ export function useDemoTask(team: Ref<Person[]>, show: ShowPanel, toast: Notify)
     round.value++
     feedback.value = ''
     show()
-    toast('已退回给 ' + team.value[FRONTEND].name)
+    toast('已退回给 ' + team.value[demo.frontend].name)
   }
   function supplement() {
     if (!note.value.trim()) return
@@ -72,7 +96,7 @@ export function useDemoTask(team: Ref<Person[]>, show: ShowPanel, toast: Notify)
   function toggleMeeting() {
     demo.meeting = !demo.meeting
     show()
-    toast(demo.meeting ? '产品、前端、测试已到会议室 · M 结束会议' : '会议结束，已返回工位')
+    toast(demo.meeting ? '参会人员已到会议室 · M 结束会议' : '会议结束，已返回工位')
   }
   return { demo, feedback, note, reset, advance, back, supplement, toggleMeeting }
 }

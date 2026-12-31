@@ -60,7 +60,10 @@ function repository(db, vault) {
       threads: all(threadSQL + ' ORDER BY opened DESC,c.id DESC').map(
         ({ summary, ...thread }) => thread,
       ),
-      projects: all('SELECT * FROM projects WHERE id IN (SELECT project FROM conversations)'),
+      projects: all(
+        'SELECT p.* FROM projects p JOIN workspace_projects w ON w.project=p.id ORDER BY p.id',
+      ),
+      activeProject: activeProject(),
       skills: all('SELECT id,name,source,description,version,category FROM skills'),
       copies: all('SELECT employee,skill FROM skill_copies'),
       servers: servers().map(mask),
@@ -229,18 +232,40 @@ function repository(db, vault) {
     })
     return d.id
   }
+  function registerProject(directory) {
+    const dir = fs.realpathSync(directory)
+    check(fs.statSync(dir).isDirectory(), '请选择项目文件夹')
+    run('INSERT OR IGNORE INTO projects(path) VALUES(?)', dir)
+    const id = row('SELECT id FROM projects WHERE path=?', dir).id
+    run('INSERT OR IGNORE INTO workspace_projects(project) VALUES(?)', id)
+    return id
+  }
+  const activeProject = () =>
+    db.prepare('SELECT project FROM workspace_projects WHERE active=1').get()?.project ?? null
+  function projectPath(id) {
+    const { path } = row(
+      'SELECT p.path FROM projects p JOIN workspace_projects w ON w.project=p.id WHERE p.id=?',
+      id,
+    )
+    check(
+      fs.realpathSync(path) === path && fs.statSync(path).isDirectory(),
+      '项目目录已变化，请重新导入',
+    )
+    return path
+  }
+  function activateProject(id) {
+    if (id !== null) projectPath(id)
+    transaction(db, () => {
+      run('UPDATE workspace_projects SET active=0 WHERE active=1')
+      if (id !== null) run('UPDATE workspace_projects SET active=1 WHERE project=?', id)
+    })
+  }
   function createThread(d, directory) {
     const p = staff(d.employee),
       c = connection(d.connection)
     check(c.enabled && JSON.parse(c.models).includes(d.model), '接口未启用或模型不可用')
     return transaction(db, () => {
-      let project = null
-      if (directory) {
-        const dir = fs.realpathSync(directory)
-        check(fs.statSync(dir).isDirectory())
-        run('INSERT OR IGNORE INTO projects(path) VALUES(?)', dir)
-        project = row('SELECT id FROM projects WHERE path=?', dir).id
-      }
+      const project = directory ? registerProject(directory) : null
       const id = run(
         'INSERT INTO conversations(employee,project,connection,connection_name,model,effort,title,opened,created) VALUES(?,?,?,?,?,?,?,?,?)',
         p.id,
@@ -299,6 +324,10 @@ function repository(db, vault) {
     staff,
     servers,
     saveServer,
+    importProjects: (dirs) => transaction(db, () => [...new Set(dirs.map(registerProject))]),
+    activeProject,
+    activateProject,
+    projectPath,
     createThread,
     thread,
     history,

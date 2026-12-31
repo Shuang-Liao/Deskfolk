@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { ref } from 'vue'
+import StaffName from './StaffName.vue'
 import { defaults } from '../../utils/team'
 import { roster } from '../../constants/people'
 import type { Person } from '../../types/person'
 
-const props = defineProps<{ person: Person; index: number; saving: boolean }>()
+const props = defineProps<{ person: Person; team: Person[]; index: number; saving: boolean }>()
 const emit = defineEmits<{ save: [person: Person] }>()
 const edit = ref({ ...props.person })
 </script>
 
 <template>
-  <label>{{ tr('姓名') }}<input v-model="edit.name" maxlength="6" /></label
-  ><label>{{ tr('演示岗位') }}<input v-model="edit.role" maxlength="10" /></label>
+  <StaffName v-model="edit.name" :people="team" :maxlength="6" :saving="saving" />
+  <label>{{ tr('演示岗位') }}<input v-model="edit.role" maxlength="10" /></label>
   <label
     >{{ tr('形象预设')
     }}<select v-model="edit.style">

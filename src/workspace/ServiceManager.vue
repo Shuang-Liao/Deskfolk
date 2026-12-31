@@ -5,12 +5,12 @@ import CategoryEditor from './CategoryEditor.vue'
 import ModelPicker from './ModelPicker.vue'
 import type { ModelSettings } from './state'
 import CcImport from './CcImport.vue'
-import { Plus, Trash2, Download, Search } from 'lucide-vue-next'
+import ConnectionList from './ConnectionList.vue'
+import { Plus, Trash2, Download } from 'lucide-vue-next'
 import { call, clone, data, error, refresh, toast, type Connection, type Server } from './state'
 const props = defineProps<{ servers: boolean }>()
 const importing = ref(false)
 const importBusy = ref(false)
-const testModels = ref<Record<number, string>>({})
 const title = props.servers ? 'MCP 服务' : 'AI 接口'
 const presets = [
   {
@@ -49,26 +49,7 @@ function usePreset(preset?: (typeof presets)[number]) {
 const d = ref(blank()),
   editing = ref(false),
   busy = ref(false)
-const search = ref(''),
-  filter = ref('')
-const connections = computed(() =>
-  data.connections.filter(
-    (c) =>
-      (!filter.value || (filter.value === 'off' ? !c.enabled : c.kind === filter.value)) &&
-      [c.name, c.url, c.source_app, ...c.models]
-        .join(' ')
-        .toLowerCase()
-        .includes(search.value.toLowerCase().trim()),
-  ),
-)
-const types: Record<string, string> = {
-  codex: '本机 Codex',
-  chat: 'Chat Completions',
-  responses: 'Responses',
-}
-const list = computed(() =>
-  props.servers ? groups(data.servers, serverCategory) : [{ label: '', items: connections.value }],
-)
+const list = computed(() => groups(data.servers, serverCategory))
 const server = computed(() => data.servers.find((s) => s.id === d.value.id))
 const toolGroups = computed(() => groups(d.value.tools, toolCategory))
 function edit(item?: Server | Connection) {
@@ -95,16 +76,11 @@ async function task(fn: () => Promise<void>) {
   }
 }
 function startImport() {
-  edit()
   importing.value = true
 }
 function cancel() {
   importing.value = false
   importBusy.value = false
-  if (!props.servers) {
-    search.value = ''
-    filter.value = ''
-  }
   editing.value = false
   d.value = blank()
 }
@@ -148,7 +124,6 @@ function save() {
       args: draft.argsText.split('\n').filter(Boolean),
     })
     await refresh()
-    delete testModels.value[draft.id]
     cancel()
     toast(props.servers ? '工具已同步，服务或工具变更后需重新授权' : '接口已保存')
   })
@@ -168,34 +143,29 @@ function remove(id: number) {
     await refresh()
   })
 }
-function test(id: number, tools = false) {
+function test(id: number, model: string, tools = false) {
   return task(async () => {
-    toast(await call<string>('test', { id, tools, model: testModels.value[id] }))
+    toast(await call<string>('test', { id, tools, model }))
   })
 }
+const dialogTitle = computed(() => {
+  if (props.servers || (!editing.value && !importing.value)) return title
+  if (importing.value) return '从 CC Switch 导入'
+  return d.value.id ? '编辑 AI 接口' : '手动新增 AI 接口'
+})
+function back() {
+  if (props.servers || (!editing.value && !importing.value)) return false
+  if (!busy.value && !importBusy.value) cancel()
+  return true
+}
+defineExpose({ dialogTitle, back })
 </script>
 <template>
   <div class="ws-body">
-    <div v-if="editing && !servers && !d.id" class="ws-add-mode">
-      <div class="method-switch" role="group" aria-label="新增接口方式">
-        <button
-          :aria-pressed="!importing"
-          :disabled="busy || importBusy"
-          @click="importing = false"
-        >
-          <Plus />手动新增
-        </button>
-        <button :aria-pressed="importing" :disabled="busy || importBusy" @click="importing = true">
-          <Download />从 CC Switch 导入
-        </button>
-      </div>
-      <KeepAlive>
-        <CcImport v-if="importing" @done="cancel" @busy="importBusy = $event" />
-      </KeepAlive>
-    </div>
-    <template v-if="!editing">
+    <CcImport v-if="importing" @done="cancel" @busy="importBusy = $event" />
+    <template v-else-if="!editing">
       <div class="ws-line">
-        <p>
+        <p class="grow">
           {{
             servers
               ? '连接服务后，请在员工配置中逐项授权。'
@@ -209,65 +179,26 @@ function test(id: number, tools = false) {
           <Plus />{{ servers ? '添加MCP 服务' : '手动新增' }}
         </button>
       </div>
-      <div class="ws-line" v-if="!servers && data.connections.length">
-        <Search /><input
-          type="search"
-          class="grow"
-          aria-label="查找接口"
-          placeholder="搜索接口、地址或模型"
-          v-model="search"
-        />
-        <select v-model="filter" class="filter" aria-label="筛选接口">
-          <option value="">全部接口 ({{ data.connections.length }})</option>
-          <option v-for="(label, kind) in types" :key="kind" :value="kind">{{ label }}</option>
-          <option value="off">已停用</option>
-        </select>
-      </div>
-      <div v-if="!list[0]?.items.length" class="ws-empty">
-        {{ !servers && data.connections.length ? '没有匹配的接口' : '尚未添加' + title }}
-      </div>
-      <component
-        v-for="group in list"
-        :key="group.label"
-        :is="servers ? 'details' : 'div'"
-        open
-        class="ws-category"
-      >
-        <summary v-if="servers">{{ group.label }} · {{ group.items.length }}</summary>
-        <div class="ws-entry" v-for="c in group.items" :key="c.id">
-          <div class="grow">
-            <strong>{{ c.name }}</strong> <small>{{ types[c.kind] || c.kind }}</small>
-            <p v-if="'models' in c">
-              {{ c.source_app ? 'CC Switch · ' + c.source_app + ' / ' : ''
-              }}{{ c.url || '跟随本机登录' }}
-            </p>
-            <p v-if="'tools' in c">
-              {{ c.tools.length }} 项工具 · {{ c.trusted.length }} 项可信只读
-            </p>
-            <select
-              v-else-if="c.enabled"
-              aria-label="测试模型"
-              class="model-test"
-              :value="testModels[c.id] || c.models[0]"
-              @change="testModels[c.id] = ($event.target as HTMLSelectElement).value"
-            >
-              <option v-for="m in c.models" :key="m">{{ m }}</option>
-            </select>
-            <p v-else>已停用</p>
-            <small v-if="c.hasSecret">密钥 ••••••••</small>
+      <ConnectionList v-if="!servers" :busy="busy" @test="test" @remove="remove" @edit="edit" />
+      <template v-else>
+        <div v-if="!list.length" class="ws-empty">尚未添加 MCP 服务</div>
+        <details v-for="group in list" :key="group.label" open class="ws-category">
+          <summary>{{ group.label }} · {{ group.items.length }}</summary>
+          <div class="ws-entry" v-for="c in group.items" :key="c.id">
+            <div class="grow">
+              <strong>{{ c.name }}</strong> <small>{{ c.kind }}</small>
+              <p>{{ c.tools.length }} 项工具 · {{ c.trusted.length }} 项可信只读</p>
+              <small v-if="c.hasSecret">密钥 ••••••••</small>
+            </div>
+            <button :disabled="busy" @click="edit(c)">编辑</button>
+            <button :disabled="busy" class="danger" title="删除" @click="remove(c.id)">
+              <Trash2 />
+            </button>
           </div>
-          <template v-if="'models' in c && c.enabled"
-            ><button :disabled="busy" @click="test(c.id)">测试连接</button
-            ><button :disabled="busy" @click="test(c.id, true)">测试工具</button></template
-          >
-          <button :disabled="busy" @click="edit(c)">编辑</button>
-          <button :disabled="busy" class="danger" title="删除" @click="remove(c.id)">
-            <Trash2 />
-          </button>
-        </div>
-      </component>
+        </details>
+      </template>
     </template>
-    <template v-else-if="!importing">
+    <template v-else>
       <div v-if="!servers && !d.id" class="ws-wrap presets">
         <small>快速填写</small>
         <button
@@ -444,39 +375,10 @@ function test(id: number, tools = false) {
     padding: 0;
   }
 }
-.passthrough,
-.ws-add-mode {
+.passthrough {
   display: contents;
 }
-.method-switch {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-bottom: 1px solid var(--stroke);
-}
-.presets button,
-.method-switch button {
+.presets button {
   transition: none;
-}
-.method-switch button {
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  color: var(--dim);
-  padding: 10px 12px 13px;
-}
-.method-switch button[aria-pressed='true'] {
-  color: var(--aqua);
-  border-bottom-color: var(--aqua);
-}
-
-.ws-line .filter {
-  width: auto;
-  max-width: 40%;
-}
-.model-test {
-  display: block;
-  margin: 6px 0;
-  max-width: 100%;
-  padding: 6px 10px;
 }
 </style>

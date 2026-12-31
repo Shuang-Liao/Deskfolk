@@ -1,9 +1,9 @@
 import { ref } from 'vue'
-import { OFFICE, STAFF_COUNT, placePanels } from '../constants/studio'
+import { OFFICE, placePanels } from '../constants/studio'
 import { useLive } from './useLive'
 import type { Panel } from '../types/studio'
 
-export function usePanel(onVisibilityChange: (visible: boolean) => void) {
+export function usePanel(count: () => number, onVisibilityChange: (visible: boolean) => void) {
   const { live, selectSlot } = useLive()
   const panel = ref<Panel | ''>('')
   const selected = ref(0)
@@ -12,7 +12,12 @@ export function usePanel(onVisibilityChange: (visible: boolean) => void) {
 
   function show(target?: Panel) {
     visiting.value = target === 'person'
-    if (live.value && (target === 'task' || target === 'meeting' || target === 'person')) {
+    if (
+      live.value &&
+      (target === 'task' ||
+        target === 'meeting' ||
+        (target === 'person' && !window.studio?.workspace))
+    ) {
       selectSlot(target === 'person' ? selected.value : OFFICE)
       target = 'codex'
     }
@@ -22,10 +27,10 @@ export function usePanel(onVisibilityChange: (visible: boolean) => void) {
 
   function open(index: number) {
     if (index < 0) return
-    if (index < STAFF_COUNT) {
+    if (index < count()) {
       selected.value = index
       show('person')
-    } else show(placePanels[index - STAFF_COUNT])
+    } else show(placePanels[index - count()])
   }
 
   return { visiting, panel, selected, show, open }

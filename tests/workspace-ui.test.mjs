@@ -28,7 +28,14 @@ test(
       '{}',
       null,
     )
-    add.run(2, 'codex', '示例本机登录', '{}', '{}', 'official')
+    add.run(
+      2,
+      'codex',
+      '示例本机登录',
+      JSON.stringify({ modelCatalog: { models: [{ slug: 'fixture-codex' }] } }),
+      '{}',
+      'official',
+    )
     add.run(3, 'claude', 'Claude Code', '{}', '{}', 'official')
     add.run(4, 'gemini', 'Gemini CLI', '{}', '{}', 'official')
     source.exec(
@@ -36,6 +43,7 @@ test(
     )
     source.close()
     let n = 0
+    let replyGate = null
     const api = createServer(async (req, res) => {
       if (req.url === '/v1/models') {
         assert.equal(req.headers.authorization, 'Bearer example-key')
@@ -73,6 +81,7 @@ test(
         return
       }
       req.resume()
+      if (replyGate) await replyGate
       res.writeHead(200, { 'Content-Type': 'text/event-stream' })
       res.end(
         'data: ' +
@@ -152,11 +161,20 @@ test(
     }
     await btn('添加第一位员工').click()
     await page.getByLabel('创建方式').selectOption({ label: '产品经理模板' })
-    await page.getByLabel('姓名').fill('无接口草稿')
+    const name = page.getByLabel('姓名', { exact: true })
+    await btn('随机姓名').click()
+    const firstName = await name.inputValue()
+    assert.match(firstName, /^[\u4e00-\u9fff]{2,3}$/)
+    await btn('随机姓名').click()
+    assert.notEqual(await name.inputValue(), firstName)
+    assert.equal(await page.getByLabel('岗位', { exact: true }).inputValue(), '产品经理')
+    await name.fill('无接口草稿')
     assert.equal(await btn('保存并入职').isEnabled(), true)
     await shot('independent')
     await btn('AI 接口').click()
     await btn('手动新增').click()
+    await page.getByRole('dialog', { name: '手动新增 AI 接口' }).waitFor()
+    assert.equal(await btn('从 CC Switch 导入').count(), 0)
     await page.getByLabel('填完自动获取').check()
     await page.getByLabel('Base URL').fill('http://127.0.0.1:' + api.address().port + '/v1')
     await page.getByLabel(/API Key/).fill('example-key')
@@ -275,22 +293,92 @@ test(
     await page.getByPlaceholder('搜索工具、服务或分类').fill('代码审查')
     assert.equal(await page.locator('.option').count(), 1)
     await btn('保存修改').click()
-    await btn('对话').click()
-    await page.getByText('请选择本次会话使用的接口，不会更改员工设置。').waitFor()
-    assert.equal(await btn('创建会话').isEnabled(), false)
-    await page.locator('.ws-chat .ws-grid select').first().selectOption({ label: 'DeepSeek' })
-    assert.equal(await page.getByLabel('本次会话推理档位').inputValue(), 'low')
-    await page.getByLabel('本次会话推理档位').selectOption('high')
-    await btn('创建会话').click()
-    await page.getByLabel('会话推理档位', { exact: true }).selectOption('low')
-    await page.locator('.ws-thread textarea').fill('帮我梳理设备需求')
-    await btn('发送').click()
+    const paths = ['Alpha', 'Beta'].map((name) => join(dir, name))
+    paths.forEach((folder) => mkdirSync(folder))
+    await app.evaluate(({ dialog }, filePaths) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
+    }, paths)
+    await btn('项目管理').click()
+    await btn('导入项目').click()
+    await btn('激活').click()
+    await page.getByText('已激活', { exact: true }).waitFor()
+    await shot('projects')
+    await page.getByTitle('关闭').click()
+    await page.locator('.pin:not(.place)').first().click()
+    await page.locator('.bond').waitFor()
+    assert.equal(await page.locator('.ws-panel').count(), 0)
+    const draft = page.getByLabel('消息', { exact: true })
+    await draft.fill('请保留我的问题')
+    await btn('配置 AI').click()
+    await page.getByLabel(/^默认接口/).selectOption({ label: 'DeepSeek' })
+    await page.getByLabel('员工默认推理档位').selectOption('high')
+    await btn('保存修改').click()
+    await page.locator('.bond').waitFor()
+    assert.equal(await draft.inputValue(), '请保留我的问题')
+    assert.equal(await page.locator('.ws-panel').count(), 0)
+    const theme = page.getByRole('combobox', { name: '主题', exact: true })
+    const project = page.getByLabel('本次对话项目')
+    assert.match(await project.locator('option:checked').innerText(), /全局.*Alpha/)
+    await project.selectOption({ label: '临时 · Beta' })
+    assert.equal(await draft.inputValue(), '')
+    await draft.fill('B 草稿')
+    const colors = []
+    for (const choice of ['studio', 'town', 'town:harbor', 'studio']) {
+      await theme.selectOption(choice)
+      assert.equal(await draft.inputValue(), 'B 草稿')
+      colors.push(
+        await page.evaluate(() =>
+          ['.ws-chat', '.ws-chat .ws-primary', '.ws-chat textarea'].map(
+            (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor,
+          ),
+        ),
+      )
+    }
+    assert.deepEqual(colors[0], colors[3])
+    for (const i of colors[0].keys()) assert.equal(new Set(colors.map((row) => row[i])).size, 3)
+    await btn('恢复全局').click()
+    assert.equal(await draft.inputValue(), '请保留我的问题')
+    await draft.fill('帮我梳理设备需求')
+    for (const choice of ['town', 'studio']) {
+      await theme.selectOption(choice)
+      assert.equal(await draft.inputValue(), '帮我梳理设备需求')
+      assert.equal(await page.locator('.pin:not(.place)').count(), 1)
+    }
+    // Switch while the model response is pending and verify the same turn completes once.
+    const pending = Promise.withResolvers()
+    replyGate = pending.promise
+    try {
+      await btn('发送').click()
+      await btn('停止').waitFor()
+      await project.selectOption({ label: '临时 · Beta' })
+      assert.equal(await draft.inputValue(), 'B 草稿')
+      assert.equal(await btn('停止').count(), 0)
+      await btn('恢复全局').click()
+      await btn('停止').waitFor()
+      for (const choice of ['town', 'studio']) {
+        await theme.selectOption(choice)
+        await btn('停止').waitFor()
+        assert.match(await page.locator('.pin:not(.place)').getAttribute('title'), /工作中/)
+      }
+    } finally {
+      replyGate = null
+      pending.resolve()
+    }
     await page.getByText('收到设备需求').waitFor()
+    assert.equal(n, 1)
     await page.getByText('52 tokens').waitFor()
     await btn('重新生成').click()
     await page.locator('.message-body pre .hljs-keyword').waitFor()
     assert.equal(await page.locator('.ws-bubble.user').count(), 1)
+    await btn('会话').click()
+    assert.equal(await page.getByLabel('会话推理档位', { exact: true }).inputValue(), 'high')
+    await page.getByLabel('会话推理档位', { exact: true }).selectOption('low')
+    await btn('会话').click()
     await shot('chat')
+    await project.selectOption({ label: '临时 · Beta' })
+    await btn('发送').click()
+    await page.locator('.message-body pre .hljs-keyword').waitFor()
+    assert.equal(await page.locator('.ws-bubble.user').innerText(), 'B 草稿')
     await page.getByTitle('关闭').click()
     await page.locator('.ws-label:not(.place)').waitFor()
     await shot('one')
@@ -316,16 +404,21 @@ test(
     const snapshot = await page.evaluate(
       async () => (await window.studio.workspace.call('snapshot', {})).value,
     )
-    assert.equal(snapshot.threads[0].effort, 'low')
+    assert.equal(snapshot.projects.length, 2)
+    assert.equal(snapshot.activeProject, snapshot.projects[0].id)
+    assert.equal(snapshot.threads.length, 2)
+    assert.equal(snapshot.threads.find((t) => t.project === snapshot.activeProject).effort, 'low')
     assert.deepEqual(snapshot.connections[0].models, ['example-flash', 'example-pro'])
-    assert.equal(snapshot.staff[0].connection, null)
-    assert.equal(snapshot.staff[0].model, '')
+    assert.equal(snapshot.staff[0].connection, snapshot.connections[0].id)
+    assert.equal(snapshot.staff[0].model, 'example-flash')
     assert.equal(snapshot.threads[0].connection, snapshot.connections[0].id)
     assert.equal(snapshot.servers[0].category, '团队研发')
     assert.equal(snapshot.skills.find((s) => s.name === 'frontend-design').category, '界面设计')
     assert.deepEqual(snapshot.staff[0].grants, [snapshot.servers[0].id + ':list_issues'])
     await page.locator('.ws-label:not(.place)').first().click()
     await page.locator('.message-body pre .hljs-keyword').waitFor()
+    assert.equal(await page.getByLabel('本次对话项目').inputValue(), 'global')
+    assert.equal(await page.locator('.ws-bubble.user').innerText(), '帮我梳理设备需求')
     await btn('AI 接口').click()
     await btn('从 CC Switch 导入').click()
     await page.locator('.cc-apps .chosen').filter({ hasText: 'Codex' }).waitFor()
@@ -336,17 +429,9 @@ test(
     assert.equal(await page.locator('.cc-results input[type=checkbox]').isDisabled(), true)
     await page.locator('.cc-apps button').filter({ hasText: 'Codex' }).click()
     assert.equal(await page.locator('.cc-results input:checked').count(), 2)
-    await btn('手动新增').click()
-    await btn('自定义').click()
-    await page.getByPlaceholder('例如，团队 AI 服务').fill('自定义接口草稿')
-    await page.getByLabel('Base URL').fill('https://example.invalid/v1')
-    await btn('从 CC Switch 导入').click()
-    assert.equal(await page.locator('.cc-results input:checked').count(), 2)
-    await btn('手动新增').click()
-    assert.equal(await page.getByPlaceholder('例如，团队 AI 服务').inputValue(), '自定义接口草稿')
-    assert.equal(await page.getByLabel('Base URL').inputValue(), 'https://example.invalid/v1')
-    await btn('从 CC Switch 导入').click()
-    await page.locator('.cc-apps .chosen').filter({ hasText: 'Codex' }).waitFor()
+    await page.getByRole('dialog', { name: '从 CC Switch 导入' }).waitFor()
+    assert.equal(await btn('手动新增').count(), 0)
+    assert.equal(await page.locator('.method-switch, .api-layout').count(), 0)
     await shot('cc-import')
     await btn('导入所选接口').click()
     await page.getByText('已导入 2 个接口', { exact: false }).waitFor()
@@ -354,6 +439,25 @@ test(
       async () => (await window.studio.workspace.call('snapshot', {})).value.connections,
     )
     assert.equal(saved.length, 3)
+    const groups = page.getByRole('navigation', { name: '接口分类' })
+    await groups.getByRole('button', { name: /Codex/ }).click()
+    assert.equal(await page.locator('.connection-browser .ws-entry').count(), 2)
+    const local = page.locator('.ws-entry').filter({ hasText: '示例本机登录' })
+    await local.locator('.model-test').selectOption('fixture-codex')
+    assert.equal(await local.locator('.model-test').inputValue(), 'fixture-codex')
+    await shot('connections')
+    await groups.getByRole('button', { name: /DeepSeek/ }).click()
+    assert.equal(await page.locator('.connection-browser .ws-entry').count(), 1)
+    await groups.getByRole('button', { name: /全部接口/ }).click()
+    await page.getByLabel('查找接口').fill('fixture-codex')
+    assert.equal(await page.locator('.connection-browser .ws-entry').count(), 1)
+    await btn('手动新增').click()
+    await btn('自定义').click()
+    await page.getByTitle('关闭').click()
+    await page.getByRole('dialog', { name: 'AI 接口', exact: true }).waitFor()
+    await btn('从 CC Switch 导入').click()
+    await btn('返回').click()
+    await groups.waitFor()
     assert.equal(saved.find((c) => c.kind === 'responses').hasSecret, true)
     assert(!JSON.stringify(saved).includes('fixture-secret'))
     assert.deepEqual(errors, [])

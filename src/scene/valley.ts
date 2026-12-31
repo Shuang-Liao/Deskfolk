@@ -73,11 +73,16 @@ export function paintValley(v: CanvasRenderingContext2D, w: number, h: number, n
       for (const k of [2, 13]) rect('#ffd583', x + k, h * 0.76 - 7, 3, 3)
   }
 }
+const backgrounds = new Map<boolean, string>()
 export function valleyBackground(night = false) {
+  const cached = backgrounds.get(night)
+  if (cached) return cached
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 288
   const pen = c.getContext('2d')!
   paintValley(pen, 512, 288, night)
-  return 'url(' + c.toDataURL() + ')'
+  const url = 'url(' + c.toDataURL() + ')'
+  backgrounds.set(night, url)
+  return url
 }

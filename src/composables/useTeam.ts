@@ -1,4 +1,5 @@
-import { ref } from 'vue'
+import { data } from '../workspace/state'
+import { computed, ref } from 'vue'
 import type { Person } from '../types/person'
 import { useStorage } from './useStorage'
 
@@ -23,5 +24,10 @@ export function useTeam() {
     }
   }
 
-  return { team, saving, saveMember }
+  const roster = computed<Person[]>(() =>
+    window.studio?.workspace
+      ? data.staff.map(({ id, name, role, style }) => ({ id, name, role, style }))
+      : team.value,
+  )
+  return { team: roster, saving, saveMember }
 }

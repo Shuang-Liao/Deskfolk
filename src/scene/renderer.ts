@@ -13,7 +13,7 @@ export function createRenderer(
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
-    antialias: false,
+    antialias: true,
     powerPreference: 'high-performance',
   })
   const software = softwareRendering(renderer.getContext())
@@ -69,14 +69,30 @@ export function createRenderer(
   })
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), ink)
   quad.frustumCulled = false
+  let lastWidth = 0,
+    lastHeight = 0,
+    lastRatio = 0
   function resize() {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (!width || !height) return
-    const ratio = Math.min(high ? 0.69 : 0.5, (high ? 1050 : 760) / width)
+    // Keep the output buffer and the pixel pass allocated across theme changes.
+    const ratio = high
+      ? Math.min(devicePixelRatio * 1.3, 1.72)
+      : software
+        ? Math.min(0.85, Math.sqrt(650000 / (width * height)))
+        : 0.85
+    if (width === lastWidth && height === lastHeight && ratio === lastRatio) return
+    lastWidth = width
+    lastHeight = height
+    lastRatio = ratio
     renderer.setDrawingBufferSize(width, height, ratio)
-    target.setSize(canvas.width, canvas.height)
-    ink.uniforms.stepSize.value.set(1 / canvas.width, 1 / canvas.height)
+    const pixelRatio = Math.min(high ? 0.69 : 0.5, (high ? 1050 : 760) / width)
+    target.setSize(
+      Math.max(1, Math.floor(width * pixelRatio)),
+      Math.max(1, Math.floor(height * pixelRatio)),
+    )
+    ink.uniforms.stepSize.value.set(1 / target.width, 1 / target.height)
     onResize(width, height)
   }
   const observer = new ResizeObserver(resize)
@@ -86,7 +102,16 @@ export function createRenderer(
   return {
     renderer,
     software,
-    draw(scene: T.Scene, camera: T.PerspectiveCamera | T.OrthographicCamera, night: boolean) {
+    draw(
+      scene: T.Scene,
+      camera: T.PerspectiveCamera | T.OrthographicCamera,
+      night: boolean,
+      classic: boolean,
+    ) {
+      if (classic) {
+        renderer.render(scene, camera)
+        return
+      }
       ink.uniforms.moonlight.value = night
       ink.uniforms.planes.value.set(
         camera.near,
@@ -111,6 +136,8 @@ export function createRenderer(
       quad.geometry.dispose()
       ink.dispose()
       renderer.dispose()
+      // Detached canvases can retain a software swap chain until the next GC.
+      renderer.forceContextLoss()
     },
   }
 }

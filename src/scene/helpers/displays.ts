@@ -1,3 +1,4 @@
+import { town } from '../../composables/town'
 import { tr } from '../../i18n'
 import type * as T from 'three'
 import { roster } from '../../constants/people'
@@ -21,14 +22,34 @@ export function createSigns(shell: Parent, { stations }: Layout) {
   })
 }
 
+// A snapshot refresh may contain changes only to chat or settings. Do not
+// repaint and re-upload every workstation texture in that case.
+function changed(
+  tex: T.CanvasTexture,
+  person: Person | undefined,
+  state: string,
+  title: string,
+  screen?: Screen,
+) {
+  if (screen) {
+    delete tex.userData.label
+    return true
+  }
+  const key = JSON.stringify([town.locale, person?.name, person?.role, state, title])
+  if (tex.userData.label === key) return false
+  tex.userData.label = key
+  return true
+}
+
 export function updateSigns(
   signs: T.CanvasTexture[],
   people: Person[],
   states: string[],
-  title: string,
+  titles: string[],
   screens?: Screen[],
 ) {
   signs.forEach((tex, i) => {
+    if (!changed(tex, people[i], states[i], titles[i], screens?.[i])) return
     const v = (tex.image as HTMLCanvasElement).getContext('2d')!
     v.fillStyle = '#102438'
     v.fillRect(0, 0, 720, 152)
@@ -62,7 +83,7 @@ export function updateSigns(
             .join(' · ')
         : states[i] === '待命'
           ? tr('待命  /  暂无分配任务')
-          : tr(states[i]) + '  /  ' + tr(title),
+          : tr(states[i]) + '  /  ' + tr(titles[i]),
       47,
       120,
       640,
@@ -75,11 +96,12 @@ export function updateDisplays(
   displays: T.CanvasTexture[],
   people: Person[],
   status: string[],
-  task: string,
+  titles: string[],
   real: boolean,
   screens?: Screen[],
 ) {
   displays.forEach((t, i) => {
+    if (!changed(t, people[i], status[i], titles[i], screens?.[i])) return
     const v = (t.image as HTMLCanvasElement).getContext('2d')!
     v.fillStyle = '#11263c'
     v.fillRect(0, 0, 600, 324)
@@ -132,7 +154,7 @@ export function updateDisplays(
     v.fillText(tr(status[i] || '任务中心'), 28, 179)
     v.fillStyle = '#cbe4fc'
     v.font = 'bold 30px Microsoft YaHei'
-    v.fillText(tr(status[i] === '待命' ? '等待分配任务' : task), 28, 235, 540)
+    v.fillText(tr(status[i] === '待命' ? '等待分配任务' : titles[i]), 28, 235, 540)
     for (let j = 0; j < 18; j++) {
       v.fillStyle = ['#50d7c8', '#6391b6', '#f7b262'][j % 3]
       v.fillRect(29 + 30 * j, 292, 22, -8 - ((j * 17 + i) % 27))

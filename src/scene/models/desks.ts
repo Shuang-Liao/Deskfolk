@@ -57,7 +57,7 @@ export function createDesks(
         k === 0 ? 0.216 : 0.137,
         0.015,
       ).rotation.z = -0.34
-    const tex = surface(600, 324, () => {})
+    const tex = surface(600, 324, () => {}, scene.userData.lowDetail ? 0.6 : 1)
     displays.push(tex)
     const display = group(mon, 0, 0.69, -0.055)
     display.rotation.y = Math.PI

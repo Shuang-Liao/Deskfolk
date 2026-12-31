@@ -31,7 +31,7 @@ const html = computed(() => markdown(props.text))
 }
 .message-body :deep(pre) {
   padding: 14px;
-  background: #0b1926;
+  background: var(--field);
   max-width: 100%;
   overflow: auto;
   border-radius: 9px;
@@ -45,16 +45,16 @@ const html = computed(() => markdown(props.text))
     monospace;
 }
 .message-body :deep(:not(pre) > code) {
-  color: #92f4d6;
+  color: var(--aqua);
   padding: 2px 4px;
-  background: #13293c;
+  background: var(--sidebar);
   border-radius: 4px;
 }
 .message-body :deep(blockquote) {
   border-left: 3px solid var(--aqua);
   padding-left: 12px;
   margin-inline: 0;
-  color: #afcbd8;
+  color: var(--dim);
 }
 .message-body :deep(table) {
   display: block;
@@ -63,7 +63,7 @@ const html = computed(() => markdown(props.text))
 }
 .message-body :deep(th),
 .message-body :deep(td) {
-  border: 1px solid #b6dfee44;
+  border: 1px solid var(--stroke);
   padding: 6px 10px;
   min-width: 64px;
 }

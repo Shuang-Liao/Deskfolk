@@ -3,7 +3,7 @@ import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { UsersRound, ChevronRight, ClipboardList } from 'lucide-vue-next'
 import { issue, stages } from '../../constants/demo'
-import { OFFICE, STAFF_COUNT } from '../../constants/studio'
+import { OFFICE, STAFF_COUNT, places } from '../../constants/studio'
 import { useLive } from '../../composables/useLive'
 import type { Panel, Workstation } from '../../types/studio'
 
@@ -18,9 +18,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ show: [panel: Panel] }>()
 
+const desktop = !!window.studio?.workspace
 const working = computed(() => props.stations.filter((s) => s.status === '工作中').length)
 const summary = computed(() => {
-  if (!live.value) return props.stations.filter((s) => s.status === '待命').length + ' 待命'
+  if (!live.value || desktop)
+    return props.stations.filter((s) => s.status === '待命').length + ' 待命'
   if (!connected.value) return state.value.connection
   if (task.value?.childWarning) return '同步异常'
   if (!task.value) return pending.value ? '同步中' : '待选会话'
@@ -38,13 +40,20 @@ const summary = computed(() => {
         >{{ tr('研发团队 ·') }}
         {{
           tr(
-            live
+            live && !desktop
               ? state.roles.filter((r) => r.ok).length + '/' + STAFF_COUNT + ' 已配置'
-              : STAFF_COUNT + ' 人',
+              : props.stations.length - places.length + ' 人',
           )
         }}</b
       ><small
-        ><i /> {{ tr(meeting ? '3 会议中' : working + ' 工作中') }}
+        ><i />
+        {{
+          tr(
+            meeting
+              ? props.stations.filter((s) => s.status === '会议中').length + ' 会议中'
+              : working + ' 工作中',
+          )
+        }}
         <template v-if="!live && !meeting && phase"
           ><span>·</span>
           {{ tr(phase === 1 ? '1 待复核' : phase === 2 ? '1 已交付' : '2 已完成') }}</template
@@ -54,7 +63,7 @@ const summary = computed(() => {
       ></span
     ><ChevronRight />
   </button>
-  <button class="mission glass" @click="emit('show', 'task')">
+  <button v-if="!desktop || live || phase > 0" class="mission glass" @click="emit('show', 'task')">
     <span class="missionIcon"><ClipboardList /></span
     ><span
       ><small
@@ -67,8 +76,16 @@ const summary = computed(() => {
   </button>
   <button v-if="live && task && !fp" class="realCaption glass" @click="emit('show', 'task')">
     <small
-      >{{ tr(task.slot === OFFICE ? '主管席' : stations[task.slot].name) }} ·
-      {{ tr(task.status) }}　{{ tr(screens[task.slot].kind) }}
+      >{{
+        tr(
+          task.slot === OFFICE
+            ? '主管席'
+            : desktop
+              ? screens[task.slot].roleKey
+              : stations[task.slot].name,
+        )
+      }}
+      · {{ tr(task.status) }}　{{ tr(screens[task.slot].kind) }}
       {{ tr(screens[task.slot].time) }}</small
     >
     <span>{{ screens[task.slot].output.slice(-86) || tr('等待 Codex 返回记录') }}</span>

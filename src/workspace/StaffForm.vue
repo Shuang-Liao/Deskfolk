@@ -3,8 +3,10 @@ import { ref, computed, reactive, nextTick } from 'vue'
 import { UserRound, TextQuote, BookOpen, Blocks, Check, ChevronRight } from 'lucide-vue-next'
 import { roster } from '../constants/people'
 import { call, clone, data, error, refresh, templates, toast, type Employee } from './state'
+import { useCodexModels } from './codexModels'
 import EffortSelect from './EffortSelect.vue'
 import Assignments from './Assignments.vue'
+import StaffName from '../components/staff/StaffName.vue'
 import { skillCategory, toolCategory } from './categories'
 const props = defineProps<{ employee?: Employee }>()
 const emit = defineEmits<{ done: [] }>()
@@ -28,6 +30,7 @@ const draft = reactive<Employee>(
       },
 )
 const selectedConnection = computed(() => options.value.find((c) => c.id === draft.connection))
+useCodexModels(selectedConnection)
 const models = computed(() => selectedConnection.value?.models || [])
 function switchConnection() {
   draft.model = models.value[0] || ''
@@ -165,15 +168,18 @@ async function save() {
               </option>
             </select></label
           >
-          <label
-            >姓名<input v-model.trim="draft.name" maxlength="30" placeholder="输入员工姓名"
-          /></label>
+          <StaffName
+            v-model.trim="draft.name"
+            :people="data.staff"
+            :maxlength="30"
+            :saving="saving"
+          />
           <label
             >岗位<input v-model.trim="draft.role" maxlength="60" placeholder="例如，产品经理"
           /></label>
           <label
             >默认接口（可选）<select v-model="draft.connection" @change="switchConnection">
-              <option :value="null">不设置，创建会话时选择</option>
+              <option :value="null">暂不配置 AI</option>
               <option v-for="c in options" :key="c.id" :value="c.id" :disabled="!c.enabled">
                 {{ c.name }}{{ c.enabled ? '' : '（已停用）' }}
               </option>
@@ -187,8 +193,12 @@ async function save() {
                 !draft.connection || !options.find((c) => c.id === draft.connection)?.enabled
               "
             >
-              <option v-if="!draft.connection" value="">随会话选择</option>
-              <option v-for="m in models" :key="m">{{ m }}</option>
+              <option v-if="!draft.connection" value="">请先选择默认接口</option>
+              <option v-for="m in models" :key="m" :value="m">
+                {{
+                  m === 'default' && selectedConnection?.kind === 'codex' ? '跟随本机默认模型' : m
+                }}
+              </option>
             </select></label
           >
         </div>
@@ -284,7 +294,7 @@ async function save() {
   line-height: 18px;
   min-width: 18px;
   border-radius: 6px;
-  background: #91ccf21a;
+  background: var(--highlight);
 }
 .employee-content {
   flex: 1;
@@ -302,11 +312,11 @@ async function save() {
   padding-block: 16px;
   gap: 10px;
   justify-content: flex-end;
-  background: #102433;
+  background: var(--sidebar);
 }
 .employee-actions .required {
   margin-right: auto;
-  color: #f0c489;
+  color: var(--aqua);
   padding: 6px 0;
   font-size: 13px;
 }

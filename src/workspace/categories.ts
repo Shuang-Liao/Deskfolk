@@ -1,4 +1,15 @@
-import type { Skill, Server } from './state'
+import type { Skill, Server, Connection } from './state'
+
+export function connectionCategory(c: Connection) {
+  if (c.kind === 'codex') return 'Codex'
+  if (/deepseek|深度求索|\bds\b/i.test(c.name + ' ' + c.url + ' ' + (c.source_app || '')))
+    return 'DeepSeek'
+  if (c.source_app) return c.source_app
+  if (/codex/i.test(c.name)) return 'Codex'
+  if (c.models.length && c.models.every((id) => /^deepseek/i.test(id))) return 'DeepSeek'
+  if (/^https:\/\/api\.openai\.com(?:\/|$)/i.test(c.url)) return 'OpenAI'
+  return '其他'
+}
 
 type Rule = [string, RegExp]
 const skills: Rule[] = [

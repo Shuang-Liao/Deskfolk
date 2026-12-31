@@ -2,8 +2,6 @@
 import { tr } from '../../i18n'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import {
-  MoonStar,
-  Sun,
   Trees,
   Boxes,
   Footprints,
@@ -14,11 +12,12 @@ import {
   Coins,
   Clock3,
 } from 'lucide-vue-next'
-import { current, chooseTheme, loading, nextTheme, themeName } from '../../composables/themes'
 import { town } from '../../composables/town'
+import ThemePicker from './ThemePicker.vue'
 import { useLive } from '../../composables/useLive'
 import type { Panel } from '../../types/studio'
 
+const desktop = !!window.studio?.workspace
 const { live, connected, state } = useLive()
 
 defineProps<{ fp: boolean; outside: boolean; remaining: string }>()
@@ -49,8 +48,10 @@ async function fullscreen() {
 }
 const fullChanged = () => (full.value = !!document.fullscreenElement)
 onMounted(() => {
-  clock()
-  timer = window.setInterval(clock, 10000)
+  if (!desktop) {
+    clock()
+    timer = window.setInterval(clock, 10000)
+  }
   document.addEventListener('fullscreenchange', fullChanged)
 })
 onBeforeUnmount(() => {
@@ -60,8 +61,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header>
-    <div class="brand">
+  <component :is="desktop ? 'div' : 'header'" :class="{ compact: desktop }">
+    <div v-if="!desktop" class="brand">
       <div class="brandIcon"><i /><i /><i /></div>
       <div>
         <b>Desk<em>folk</em></b
@@ -69,6 +70,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <button
+      v-if="!desktop"
       class="demo"
       :class="{ connected: live && connected }"
       :title="tr('打开 Codex 工作台')"
@@ -77,7 +79,7 @@ onBeforeUnmount(() => {
       <i />{{ tr(live ? 'Codex · ' + state.connection : '模拟演示')
       }}<span class="buildTag">v0.3.0</span>
     </button>
-    <div class="switch">
+    <div v-if="!desktop" class="switch">
       <button :class="{ on: !fp && !outside }" @click="emit('mode', false)">
         <Boxes />{{ tr('微缩全景') }}</button
       ><button :class="{ on: fp && !outside }" @click="emit('mode', true)">
@@ -87,60 +89,83 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <div class="tools">
+      <ThemePicker v-if="!desktop" />
+      <button v-else-if="outside" class="chosen" @click="emit('village')">
+        <Trees />{{ tr('溪桥街') }}
+      </button>
       <button
-        class="palette"
-        :disabled="loading"
-        :aria-label="(town.locale === 'en' ? 'Switch to ' : '切换至') + themeName(nextTheme)"
-        :title="themeName(current) + ' → ' + themeName(nextTheme)"
-        @click="chooseTheme(nextTheme.id)"
+        class="townLink"
+        :title="tr('经营小镇')"
+        :aria-label="tr('经营小镇')"
+        @click="emit('show', 'town')"
       >
-        <MoonStar v-if="town.moonlight" /><Sun v-else />
-        <span>{{ themeName(current) }}</span>
+        <Coins /><span v-if="!desktop">{{ tr('小镇 ·') }}</span> {{ town.coins
+        }}{{
+          town.event >= 0 || (town.project && town.project.stage === town.project.team.length)
+            ? ' •'
+            : ''
+        }}
       </button>
-      <button class="townLink" :aria-label="tr('经营小镇')" @click="emit('show', 'town')">
-        <Coins />{{ tr('小镇 ·') }} {{ town.coins
-        }}{{ town.event >= 0 || town.project?.stage === 3 ? ' •' : '' }}
-      </button>
-      <span class="time" :class="{ timing: remaining }"><Clock3 />{{ tr(remaining || time) }}</span>
+      <span v-if="!desktop || remaining" class="time" :class="{ timing: remaining }"
+        ><Clock3 />{{ tr(remaining || time) }}</span
+      >
       <button :title="tr('操作指南')" @click="emit('show', 'help')"><HelpCircle /></button
       ><button :title="tr('工作室设置')" @click="emit('show', 'prefs')"><Settings2 /></button>
       <button :title="tr('全屏')" @click="fullscreen">
         <component :is="full ? Minimize : Maximize" />
       </button>
     </div>
-  </header>
+  </component>
 </template>
 <style scoped>
-.palette {
-  border: 2px solid var(--edge);
-  color: #ffedbf;
-  background: var(--forest);
-  box-shadow: inset 0 1px #fff6;
-  padding: 8px 10px;
-  font-weight: bold;
+.compact {
+  border-left: 1px solid #bbdbf033;
+  padding-left: 12px;
+  margin-left: 12px;
 }
-.palette span {
-  max-width: 100px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.compact .tools {
+  gap: 2px;
 }
-.palette:hover {
-  filter: brightness(1.2);
+.compact .tools button {
+  padding: 9px;
+  height: 36px;
+}
+.compact .tools .townLink {
+  color: #ffdb8d;
+  border: none;
+  background: none;
+}
+.compact .tools .townLink:hover {
+  background: #ffda8d18;
+}
+.compact .time.timing {
+  position: fixed;
+  display: flex;
+  top: 81px;
+  left: 50%;
+  transform: translateX(-50%);
+  right: auto;
+  color: #fff;
+  background: #132534;
+  border-radius: 12px;
+  padding: 6px 12px;
+  pointer-events: none;
+}
+@media (max-width: 1199px) {
+  .compact {
+    margin-left: 5px;
+    padding-left: 5px;
+  }
+  .compact .tools button {
+    padding: 6px;
+  }
+  .compact .tools button > svg {
+    width: 16px;
+  }
 }
 @media (max-width: 1430px) {
   .time:not(.timing) {
     display: none;
-  }
-}
-@media (max-width: 1290px) {
-  .palette span {
-    display: none;
-  }
-}
-@media (max-width: 1200px) {
-  .palette {
-    padding: 7px;
   }
 }
 .townLink {

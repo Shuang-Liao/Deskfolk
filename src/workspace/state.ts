@@ -76,6 +76,7 @@ export type Snapshot = {
   skills: Skill[]
   copies: { employee: number; skill: number }[]
   threads: Thread[]
+  activeProject: number | null
   projects: { id: number; path: string }[]
   busy: number[]
 }
@@ -87,8 +88,15 @@ export const data = reactive<Snapshot>({
   copies: [],
   threads: [],
   projects: [],
+  activeProject: null,
   busy: [],
 })
+export function projectName(path: string) {
+  const name = path.split(/[\\/]/).pop() || path
+  return data.projects.some((p) => p.path !== path && p.path.split(/[\\/]/).pop() === name)
+    ? path
+    : name
+}
 export const notice = ref('')
 let timer = 0
 export function toast(s: string) {

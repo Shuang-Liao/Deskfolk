@@ -15,6 +15,7 @@ function workspace({
   pick,
   publish,
   provider = generate,
+  modelDiscovery = discover,
   ccDirectory,
 }) {
   const keys = vault(storage)
@@ -49,6 +50,7 @@ function workspace({
   }
   async function send(d) {
     const thread = store.thread(d.id)
+    if (thread.project != null) store.projectPath(thread.project)
     check(!active.has(d.id), '会话正在回复中')
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(300000)])
@@ -224,7 +226,38 @@ function workspace({
       case 'ccImport':
         return cc.save(d.selected)
       case 'listModels':
-        return discover(d, store, keys, lifetime.signal, path.join(root, 'empty-context'))
+        return modelDiscovery(d, store, keys, lifetime.signal, path.join(root, 'empty-context'))
+      case 'syncCodexModels': {
+        const original = store.connection(d.id)
+        check(original.kind === 'codex' && original.enabled, '请选择已启用的本机 Codex 接口')
+        const rows = await modelDiscovery(
+          { kind: 'codex' },
+          store,
+          keys,
+          lifetime.signal,
+          path.join(root, 'empty-context'),
+        )
+        lifetime.signal.throwIfAborted()
+        // Only append to an unchanged local catalog. A user edit while discovery
+        // was pending must win, and existing employee/thread selections stay valid.
+        const current = store.connection(d.id)
+        check(
+          current.kind === 'codex' &&
+            current.enabled &&
+            current.models === original.models &&
+            current.preferences === original.preferences &&
+            current.name === original.name,
+          '接口已变更，请重新获取模型',
+        )
+        const preferences = JSON.parse(current.preferences)
+        const models = [...new Set([...JSON.parse(current.models), ...rows.map((m) => m.id)])]
+        for (const { id, levels } of rows) {
+          if (!Object.hasOwn(preferences, id)) preferences[id] = { levels }
+        }
+        store.saveConnection({ ...current, models, preferences })
+        const updated = store.connection(d.id)
+        return { models, preferences: JSON.parse(updated.preferences) }
+      }
       case 'setEffort': {
         check(!active.has(d.id), '请等待本次回复完成')
         const t = store.thread(d.id)
@@ -288,6 +321,21 @@ function workspace({
         if (d.type === 'connection') checkIdle(d.id)
         check(d.type !== 'thread' || !active.has(d.id), '请先停止该会话')
         return store.remove(d.type, d.id)
+      case 'importProjects': {
+        const dirs = await pick(true)
+        if (!dirs) return []
+        lifetime.signal.throwIfAborted()
+        return store.importProjects(Array.isArray(dirs) ? dirs : [dirs])
+      }
+      case 'activateProject':
+        return store.activateProject(d.id)
+      case 'removeProject':
+        check(
+          ![...active.keys()].some((id) => store.thread(id).project === d.id),
+          '项目仍有会话正在回复',
+        )
+        store.run('DELETE FROM workspace_projects WHERE project=?', d.id)
+        return
       case 'choose': {
         const directory = await pick()
         if (!directory) return null
@@ -296,14 +344,13 @@ function workspace({
         return { key, directory }
       }
       case 'createThread': {
+        // Explicit null requests ordinary chat, even with an active workspace project.
+        const project = d.project === undefined ? store.activeProject() : d.project
         const dir = d.ticket
           ? check(tickets.get(d.ticket), '请重新选择项目')
-          : d.project
-            ? store.row(
-                'SELECT path FROM projects WHERE id=? AND id IN (SELECT project FROM conversations)',
-                d.project,
-              ).path
-            : null
+          : project === null
+            ? null
+            : store.projectPath(project)
         const id = store.createThread(d, dir)
         tickets.delete(d.ticket)
         return id

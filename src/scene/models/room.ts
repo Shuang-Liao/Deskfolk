@@ -21,66 +21,154 @@ export function office(scene: T.Scene, layout: Layout) {
   const obstacle = (x: number, z: number, w: number, d: number) =>
     blocks.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2])
   const base = group(scene)
-  box(base, rim, 0, -0.43, e / 2, 26.3, 0.75, 14.4 + e, 0.31)
   box(base, '#ec9455', 0, -0.175, e / 2, 26.22, 0.24, 14.27 + e, 0.1)
-  const floor = surface(2048, 1104, (v) => {
-    for (let j = 0; j < 32; j++)
-      for (let i = -1; i < 7; i++) {
-        let x = i * 360 - (j % 3) * 120,
-          y = j * 34.5
-        v.fillStyle = ['#edbd8a', '#f1c593', '#ecb881', '#f5c991', '#eab684'][Math.floor(rnd() * 5)]
-        v.fillRect(x, y, 361, 36)
-        v.fillStyle = '#80372548'
-        v.fillRect(x, y, 359, 1.4)
-        v.fillRect(x, y, 1.4, 34)
-        for (let l = 0; l < 14; l++) {
-          v.fillStyle = rnd() > 0.5 ? '#74332415' : '#fff7cc30'
-          v.fillRect(x + rnd() * 280, y + 3 + rnd() * 31, 25 + rnd() * 50, 1)
+  const scale = scene.userData.lowDetail ? 0.5 : 1
+  const floor = surface(
+    2048,
+    1104,
+    (v) => {
+      for (let j = 0; j < 32; j++)
+        for (let i = -1; i < 7; i++) {
+          let x = i * 360 - (j % 3) * 120,
+            y = j * 34.5
+          v.fillStyle = ['#edbd8a', '#f1c593', '#ecb881', '#f5c991', '#eab684'][
+            Math.floor(rnd() * 5)
+          ]
+          v.fillRect(x, y, 361, 36)
+          v.fillStyle = '#80372548'
+          v.fillRect(x, y, 359, 1.4)
+          v.fillRect(x, y, 1.4, 34)
+          for (let l = 0; l < 14; l++) {
+            v.fillStyle = rnd() > 0.5 ? '#74332415' : '#fff7cc30'
+            v.fillRect(x + rnd() * 280, y + 3 + rnd() * 31, 25 + rnd() * 50, 1)
+          }
         }
-      }
-  })
+    },
+    scale,
+  )
   floor.wrapT = T.RepeatWrapping
   floor.repeat.y = 1 + e / 14
-  box(base, new T.MeshStandardMaterial({ map: floor }), 0, -0.05, e / 2, 26, 0.1, 14 + e)
-  const sky = surface(512, 96, (v) => paintValley(v, 512, 96))
-  let nightSky = false
-  function setSky(night: boolean) {
-    if (nightSky === night) return
-    nightSky = night
-    paintValley(sky.image.getContext('2d')!, 512, 96, night)
-    sky.needsUpdate = true
+  box(
+    base,
+    scene.userData.lowDetail
+      ? new T.MeshLambertMaterial({ map: floor })
+      : new T.MeshStandardMaterial({ map: floor }),
+    0,
+    -0.05,
+    e / 2,
+    26,
+    0.1,
+    14 + e,
+  )
+  const skyRandom = rng(447)
+  // A skyline texture fills the rear windows in both views.
+  const city = surface(
+    3072,
+    550,
+    (v) => {
+      const g = v.createLinearGradient(0, 0, 0, 550)
+      g.addColorStop(0, '#6cbfeb')
+      g.addColorStop(0.62, '#ffe5b1')
+      g.addColorStop(1, '#f5ad8e')
+      v.fillStyle = g
+      v.fillRect(0, 0, 3072, 550)
+      v.fillStyle = '#fff3cc'
+      v.beginPath()
+      v.arc(2030, 139, 77, 0, 7)
+      v.fill()
+      for (let i = 0; i < 36; i++) {
+        v.fillStyle = '#fffcf39c'
+        v.beginPath()
+        v.ellipse(
+          skyRandom() * 3072,
+          skyRandom() * 210,
+          35 + skyRandom() * 117,
+          4 + skyRandom() * 8,
+          0,
+          0,
+          7,
+        )
+        v.fill()
+      }
+      for (let l = 0; l < 3; l++)
+        for (let x = -20; x < 3072;) {
+          let w = 38 + skyRandom() * 92,
+            y = 93 + skyRandom() * 238 + l * 88
+          v.fillStyle = ['#a5bbc9', '#729cba', '#437294'][l]
+          v.fillRect(x, y, w, 550 - y)
+          v.fillRect(x + w * 0.3, y - 18, w * 0.4, 25)
+          v.fillStyle = '#1b437733'
+          v.fillRect(x, y, w * 0.25, 550 - y)
+          for (let i = x + 7; i < x + w - 5; i += 15)
+            for (let j = y + 14; j < 550; j += 21) {
+              v.fillStyle = skyRandom() > 0.75 ? '#ffe6a5' : '#d6fcff66'
+              v.fillRect(i, j, 8, 12)
+            }
+          x += w + 3
+        }
+    },
+    scale,
+  )
+  const townPanels = [false, true].map((night) => {
+    const sky = surface(512, 96, (v) => paintValley(v, 512, 96, night))
+    sky.magFilter = sky.minFilter = T.NearestFilter
+    const layer = group(scene)
+    panel(layer, sky, 0, 2.43, -7.04, 26, 4.94)
+    return layer
+  })
+  const studio = group(scene)
+  const village = group(scene)
+  panel(studio, city, 0, 2.43, -7.04, 26, 4.94)
+  function setSky(night: boolean, classic: boolean) {
+    studio.visible = classic
+    village.visible = !classic
+    townPanels[0].visible = !classic && !night
+    townPanels[1].visible = !classic && night
   }
-  sky.magFilter = T.NearestFilter
-  sky.minFilter = T.NearestFilter
-  panel(base, sky, 0, 2.43, -7.04, 26, 4.94)
-  for (let i = -6; i <= 6; i++) {
-    box(base, frame, i * 2, 2.47, -6.94, 0.095, 4.93, 0.115)
+  for (const layer of [studio, village]) {
+    const primary = layer === studio
+    const frame = primary ? '#245065' : '#674039'
+    const wall = primary ? '#144f59' : '#365749'
+    const rim = primary ? '#23364a' : '#56303b'
+    box(layer, rim, 0, -0.43, e / 2, 26.3, 0.75, 14.4 + e, 0.31)
+    for (let i = -6; i <= 6; i++) {
+      box(layer, frame, i * 2, 2.47, -6.94, 0.095, 4.93, 0.115)
+    }
+    for (const y of [0.12, 1.04, 4.88]) box(layer, frame, 0, y, -6.92, 26, 0.13, 0.19)
+    box(layer, wood, 0, 0.89, -6.79, 26, 0.14, 0.46)
+    box(layer, wall, 0, 0.39, -6.89, 26, 0.78, 0.25)
+    box(layer, rim, 0, 4.97, -6.88, 26.18, 0.22, 0.44, 0.08)
+    box(layer, wall, 0, 2.54, -6.69, 6.03, 4.99, 0.34, 0.08)
+    for (const i of [-1, 1]) {
+      for (let j = 0; j < 6; j++)
+        box(layer, wood, i * (2.99 + 0.148 * j), 2.54, -6.49, 0.081, 4.97, 0.25)
+      box(layer, wall, i * 12.95, 1.91, -3.48, 0.16, 3.82, 7)
+      box(layer, frame, i * 12.95, 0.43, 3.5 + e / 2, 0.16, 0.86, 7 + e)
+      box(layer, wood, i * 12.95, 0.902, 3.5 + e / 2, 0.26, 0.1, 7.08 + e)
+      for (const z of [-6.9, -0.1]) box(layer, frame, i * 12.92, 2.47, z, 0.23, 4.94, 0.22)
+    }
+    batch(layer)
   }
-  for (const y of [0.12, 1.04, 4.88]) box(base, frame, 0, y, -6.92, 26, 0.13, 0.19)
-  box(base, wood, 0, 0.89, -6.79, 26, 0.14, 0.46)
-  box(base, wall, 0, 0.39, -6.89, 26, 0.78, 0.25)
-  box(base, rim, 0, 4.97, -6.88, 26.18, 0.22, 0.44, 0.08)
-  box(base, wall, 0, 2.54, -6.69, 6.03, 4.99, 0.34, 0.08)
   for (const i of [-1, 1]) {
-    for (let j = 0; j < 6; j++)
-      box(base, wood, i * (2.99 + 0.148 * j), 2.54, -6.49, 0.081, 4.97, 0.25)
-    box(base, wall, i * 12.95, 1.91, -3.48, 0.16, 3.82, 7)
-    box(base, frame, i * 12.95, 0.43, 3.5 + e / 2, 0.16, 0.86, 7 + e)
-    box(base, wood, i * 12.95, 0.902, 3.5 + e / 2, 0.26, 0.1, 7.08 + e)
-    for (const z of [-6.9, -0.1]) box(base, frame, i * 12.92, 2.47, z, 0.23, 4.94, 0.22)
     for (const z of [-5.81, -1.84, 2.99]) {
       plant(base, i * 12.35, 0, z, 1.25)
       obstacle(i * 12.35, z, 0.86, 0.86)
     }
   }
+  const studioGlow = new T.MeshBasicMaterial({ color: '#5dfff2' })
+  for (let i = -1; i <= 1; i++) {
+    let b = box(studio, studioGlow, i * 0.32, 3.81, -6.475, 0.196, i === 0 ? 0.85 : 0.5, 0.08)
+    b.rotation.z = -0.38
+  }
   // Illuminated brand on the feature wall.
   const glow = new T.MeshBasicMaterial({ color: '#ffce64' })
   // Stepped gable on the town hall sign.
   for (let j = 0; j < 4; j++)
-    box(base, glow, 0, 4.16 - j * 0.11, -6.475, 0.14 + j * 0.28, 0.115, 0.08)
-  for (const s of [-1, 1]) box(base, glow, s * 0.21, 3.63, -6.475, 0.25, 0.32, 0.08)
+    box(village, glow, 0, 4.16 - j * 0.11, -6.475, 0.14 + j * 0.28, 0.115, 0.08)
+  for (const s of [-1, 1]) box(village, glow, s * 0.21, 3.63, -6.475, 0.25, 0.32, 0.08)
   sign(base, 'DESKFOLK', 0, 2.94, -6.485, 5.08, 0.93)
-  sign(base, '工 位 小 镇', 0, 2.15, -6.485, 4.04, 0.55, '#ffe9ab')
+  sign(studio, 'AI 工 作 室', 0, 2.15, -6.485, 4.04, 0.55, '#89ead6')
+  sign(village, '工 位 小 镇', 0, 2.15, -6.485, 4.04, 0.55, '#ffe9ab')
   for (let i = -5; i <= 5; i++) if (Math.abs(i) > 1) plant(base, i * 2 + 0.38, 0.98, -6.68, 0.37)
   function rug(x: number, z: number, w: number, d: number, c: string) {
     box(base, c, x, 0.023, z, w, 0.046, d, 0.023)
@@ -133,7 +221,7 @@ export function office(scene: T.Scene, layout: Layout) {
   }
   obstacle(10.53, -3.56, 3.4, 3.45)
   box(base, ink, 10.54, 2.63, -6.55, 4.3, 2.42, 0.128, 0.063)
-  const heights=Array.from({length:12},()=>-60-120*rnd())
+  const heights = Array.from({ length: 12 }, () => -60 - 120 * rnd())
   const screen = localizedSurface(768, 416, (v) => {
     v.fillStyle = '#0c344a'
     v.fillRect(0, 0, 768, 416)
