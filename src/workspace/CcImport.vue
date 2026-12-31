@@ -251,6 +251,7 @@ onMounted(() => scan())
   border-right: 1px solid var(--stroke);
 }
 .cc-apps button {
+  transition: none;
   justify-content: flex-start;
   font-size: 13px;
   padding: 10px;

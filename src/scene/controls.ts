@@ -6,6 +6,7 @@ interface ControlOptions {
   layout: Layout
   canvas: HTMLCanvasElement
   camera: StudioCamera
+  leave?: () => void
   expanded: () => boolean
   blocks: Obstacle[]
   avatar: T.Object3D
@@ -18,6 +19,7 @@ export function createControls({
   canvas,
   camera,
   layout,
+  leave,
   expanded,
   blocks,
   avatar,
@@ -150,6 +152,20 @@ export function createControls({
     if (size) {
       const speed = ((keys.has('ShiftLeft') ? 5.3 : 3.1) * dt) / size
       if (free(player.x + vx * speed, player.z)) player.x += vx * speed
+      if (
+        leave &&
+        Math.abs(player.x) < 1.42 &&
+        vz > 0 &&
+        player.z + vz * speed >= (expanded() ? 9.73 : 6.28) + extension
+      ) {
+        player.set(0, 0, 5.88)
+        halo.position.set(0, 0.064, 5.88)
+        azimuth = 0
+        pitch = -0.1
+        clear()
+        leave()
+        return
+      }
       if (free(player.x, player.z + vz * speed)) player.z += vz * speed
       halo.position.set(player.x, 0.064, player.z)
     }

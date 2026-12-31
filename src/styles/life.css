@@ -1,0 +1,406 @@
+/* The same chrome is used on street, trail, inside shops and in the grove. */
+:root {
+  --game-ink: #432239;
+  --game-paper: #ffe7ba;
+  --game-print: #4b2c34;
+  --game-highlight: #ffd877;
+  --game-frame: inset 0 0 0 2px var(--theme-trim), 0 3px #27173355;
+}
+:root[data-theme='harbor'] {
+  --game-ink: #191733;
+  --game-paper: #e1eaff;
+  --game-print: #282347;
+  --game-highlight: #75eee8;
+}
+:is(.wilds, .village) {
+  isolation: isolate;
+  background-color: var(--theme-board);
+}
+.village,
+.wilds {
+  background-image: var(--valley);
+  background-size: cover;
+}
+.village .indoor,
+.indoorTags {
+  position: absolute;
+  pointer-events: none;
+}
+.indoorTags button {
+  pointer-events: auto;
+}
+.village .indoor {
+  background-size: 200% 200%;
+  image-rendering: pixelated;
+  animation: arrive 0.22s ease-out;
+}
+@keyframes arrive {
+  from {
+    filter: brightness(0.45);
+  }
+  to {
+    filter: brightness(1);
+  }
+}
+.gameBar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--theme-board);
+  color: #ffefbf;
+  border: 3px solid var(--game-ink);
+  box-shadow: var(--game-frame);
+  font-weight: 650;
+  padding: 5px;
+  white-space: nowrap;
+}
+.gameBar button:hover:not(:disabled),
+.gameBar button[aria-pressed='true'],
+.gameBar:hover.packTrigger {
+  background: var(--theme-accent);
+  color: white;
+}
+.mapZoom {
+  right: 14px;
+  bottom: 12px;
+  flex-direction: column;
+  gap: 0;
+  padding: 4px;
+}
+.mapZoom.gameBar button {
+  width: 46px;
+  padding: 7px 0;
+  font-size: 12px;
+}
+.roomTitle {
+  top: 12px;
+  left: 14px;
+  padding-right: 18px;
+}
+.roomTitle button {
+  background: var(--theme-accent);
+  margin-right: 8px;
+}
+.village .return.westGate {
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--theme-accent);
+}
+.village .guide.inside {
+  left: 14px;
+  bottom: 14px;
+  transform: none;
+}
+:is(.wilds, .village) .packTrigger {
+  left: 14px;
+  bottom: 12px;
+  padding: 10px 15px;
+  gap: 10px;
+}
+.village:has(.indoor) .packTrigger {
+  bottom: auto;
+  top: 12px;
+  right: 14px;
+  left: auto;
+}
+.village .conversation {
+  width: min(540px, 93%);
+  max-height: 93%;
+  padding: 20px 24px;
+}
+.village .conversation p {
+  padding-top: 2px;
+}
+.village .conversation button,
+.lifeCard button {
+  padding: 7px 11px;
+  font-weight: 600;
+  background: var(--theme-accent);
+  color: #fff2ca;
+}
+.village .cover,
+.lifeShade {
+  z-index: 6;
+}
+.lifeShade {
+  position: absolute;
+  inset: 0;
+  background: #24162f77;
+  display: grid;
+  place-items: center;
+}
+.lifeCard {
+  width: min(520px, 93%);
+  max-height: 94%;
+  overflow: auto;
+  background: var(--game-paper);
+  color: var(--game-print);
+  border: 4px solid var(--game-ink);
+  box-shadow: var(--game-frame);
+  padding: 20px;
+  line-height: 1.55;
+}
+.lifeCard button,
+.relationship button {
+  display: inline-flex;
+  border: 2px solid var(--game-ink);
+  margin: 4px 5px 4px 0;
+}
+.lifeCard button:hover:not(:disabled),
+.relationship button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+.lifeCard .primary,
+.lifeCard button[aria-pressed='true'] {
+  background: var(--theme-board);
+  box-shadow: inset 0 0 0 2px var(--theme-trim);
+}
+.packHeader,
+.packHeader b,
+.packTabs,
+.stock,
+.lifeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+.packHeader {
+  font-size: 16px;
+}
+.packHeader button {
+  font-size: 20px;
+  line-height: 1;
+  margin: 0;
+}
+.packTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 10px 0;
+}
+.packTabs button {
+  gap: 7px;
+  margin: 0;
+}
+.stock {
+  background: #8a47541c;
+  padding: 10px;
+  font-size: 13px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.lifeRow {
+  border-bottom: 1px dashed #7442385e;
+  padding: 5px 0;
+}
+.lifeRow small,
+.toolbelt small {
+  display: block;
+  opacity: 0.87;
+  font-weight: 550;
+}
+.lifeCard p {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.relationship {
+  border-bottom: 1px dashed #71402788;
+  margin: 3px 0 10px;
+  padding-bottom: 8px;
+}
+.relationship .hearts {
+  color: #a23442;
+}
+.relationship .favor {
+  margin-top: 6px;
+}
+.relationship .subtle {
+  background: none;
+  color: inherit;
+  border: none;
+  opacity: 0.75;
+}
+.grove .gear {
+  padding: 6px 8px;
+  gap: 9px;
+  font-size: 14px;
+}
+.energy {
+  width: 105px;
+  background: var(--game-ink);
+  padding: 4px;
+  position: relative;
+  text-align: center;
+}
+.energy i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #4c8749;
+  transition: width 0.25s;
+}
+.energy.low i {
+  background: #bc5040;
+}
+.energy b {
+  position: relative;
+  color: #fff5c8;
+  text-shadow: 1px 1px #271824;
+}
+.toolbelt {
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 4px;
+}
+.toolbelt.gameBar button {
+  position: relative;
+  height: 52px;
+  min-width: 96px;
+  gap: 5px;
+  padding: 5px 11px 5px 15px;
+  background: #22132955;
+  box-shadow: inset 0 0 0 2px #120f2544;
+  text-align: left;
+}
+.toolbelt.gameBar button[aria-pressed='true'] {
+  background: var(--theme-accent);
+  box-shadow: inset 0 0 0 2px var(--game-highlight);
+}
+.toolbelt img {
+  image-rendering: pixelated;
+  width: 35px;
+}
+.grove .toolbelt svg {
+  width: 24px;
+  height: 24px;
+}
+.toolbelt kbd {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 11px;
+  padding: 0;
+  background: none;
+  color: var(--game-highlight);
+  border: none;
+}
+.grove .fieldHint {
+  padding: 9px 15px;
+  pointer-events: none;
+}
+.grove .aboveTools {
+  bottom: 84px;
+}
+.grove .vows {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.grove.night .terrain {
+  background: #1c2c4c;
+}
+@media (max-width: 960px) {
+  .grove .gear {
+    gap: 4px;
+  }
+  .grove .gear button {
+    padding: 7px;
+  }
+  .grove .trail strong {
+    display: none;
+  }
+  .village .shopSign {
+    letter-spacing: 0;
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .toolbelt.gameBar button {
+    min-width: 72px;
+    font-size: 12px;
+  }
+  .village .guide,
+  .wilds .fieldHint {
+    font-size: 12px;
+  }
+}
+
+.lifeCard :is(p, small),
+.toolbelt small,
+.lifeCard strong {
+  color: inherit;
+}
+.lifeCard :is(p, small) {
+  opacity: 1;
+}
+.lifeCard button:disabled,
+.village .conversation button:disabled {
+  opacity: 1;
+  cursor: default;
+  background: #83655022;
+  color: var(--game-print);
+  border-color: #7b503766;
+}
+.village .cover:has(.conversation) {
+  justify-items: end;
+  padding-right: 3%;
+  background: linear-gradient(90deg, transparent 22%, #24162f66);
+}
+.village .conversation {
+  width: min(460px, 42%);
+}
+.village .conversation input:not([type='checkbox']) {
+  background: #fff4d2;
+  color: #402632;
+}
+.village .conversation button {
+  white-space: normal;
+}
+.village:has(.indoor) {
+  background-image: none;
+}
+.grove .vows button,
+.dateScene button {
+  min-width: 104px;
+  border-radius: 0;
+}
+.lifeShade.dateScene {
+  position: fixed;
+  z-index: 99;
+}
+.dateView {
+  position: relative;
+  aspect-ratio: 28/13;
+  image-rendering: pixelated;
+  margin-bottom: 12px;
+  outline: 3px solid var(--game-ink);
+}
+.dateView canvas {
+  cursor: default;
+}
+.grove .landmark {
+  white-space: nowrap;
+}
+@media (max-width: 1120px) {
+  .village .conversation {
+    width: min(510px, 90%);
+  }
+  .village .cover:has(.conversation) {
+    justify-items: center;
+    padding-right: 0;
+    background: #24162f55;
+  }
+}
+
+.lifeCard button.primary {
+  color: #fff2ca;
+}
+@media (min-width: 1121px) {
+  .village .cover.faceLeft {
+    justify-items: start;
+    padding-left: 3%;
+    background: linear-gradient(270deg, transparent 22%, #24162f66);
+  }
+}

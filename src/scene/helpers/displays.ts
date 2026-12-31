@@ -1,3 +1,4 @@
+import { tr } from '../../i18n'
 import type * as T from 'three'
 import { roster } from '../../constants/people'
 import type { Screen } from '../../types/live'
@@ -37,7 +38,12 @@ export function updateSigns(
     v.fillText(String(i + 1).padStart(2, '0'), 48, 58)
     v.fillStyle = '#ffffff'
     v.font = 'bold 40px Microsoft YaHei'
-    v.fillText(people[i].name + ' · ' + (screens ? roster[i][1] : people[i].role), 114, 60, 553)
+    v.fillText(
+      tr(people[i].name) + ' · ' + tr(screens ? roster[i][1] : people[i].role),
+      114,
+      60,
+      553,
+    )
     v.fillStyle =
       (screens && !screens[i].id) || states[i] === '待命'
         ? '#afc9dd'
@@ -48,15 +54,15 @@ export function updateSigns(
     v.fillText(
       screens
         ? [
-            states[i],
+            tr(states[i]),
             screens[i].id ? screens[i].time : screens[i].roleKey,
             screens[i].output.replace(/\s+/g, ' ').replace(/^(.{21}).+$/, '$1…'),
           ]
             .filter(Boolean)
             .join(' · ')
         : states[i] === '待命'
-          ? '待命  /  暂无分配任务'
-          : states[i] + '  /  ' + title,
+          ? tr('待命  /  暂无分配任务')
+          : tr(states[i]) + '  /  ' + tr(title),
       47,
       120,
       640,
@@ -86,13 +92,15 @@ export function updateDisplays(
     )
     v.fillStyle = '#ffc076'
     v.font = 'bold 23px Microsoft YaHei'
-    v.fillText(screens ? 'CODEX' : real ? 'AI 员工' : '模拟演示', 458, 44)
+    v.fillText(screens ? 'CODEX' : real ? 'AI 员工' : tr('模拟演示'), 458, 44)
     v.fillStyle = 'white'
     v.font = 'bold 38px Microsoft YaHei'
     v.fillText(
       i === people.length
-        ? '老板办公室'
-        : people[i].name + ' · ' + (screens ? roster[i][1] : people[i].role),
+        ? tr('老板办公室')
+        : real
+          ? people[i].name + ' · ' + people[i].role
+          : tr(people[i].name) + ' · ' + tr(screens ? roster[i][1] : people[i].role),
       28,
       118,
       550,
@@ -101,8 +109,8 @@ export function updateDisplays(
     v.fillStyle = '#57e5c6'
     if (screens) {
       const s = screens[i]
-      v.fillText([s.status, s.kind, s.time].filter(Boolean).join(' · '), 28, 176, 545)
-      const str = (s.output || s.title || [s.roleKey, s.emptyHint].filter(Boolean).join(' · '))
+      v.fillText([tr(s.status), tr(s.kind), s.time].filter(Boolean).join(' · '), 28, 176, 545)
+      const str = (s.output || s.title || [s.roleKey, tr(s.emptyHint)].filter(Boolean).join(' · '))
         .replace(/\s+/g, ' ')
         .trim()
       v.fillStyle = '#dcf0ff'
@@ -121,10 +129,10 @@ export function updateDisplays(
       t.needsUpdate = true
       return
     }
-    v.fillText(status[i] || '任务中心', 28, 179)
+    v.fillText(tr(status[i] || '任务中心'), 28, 179)
     v.fillStyle = '#cbe4fc'
     v.font = 'bold 30px Microsoft YaHei'
-    v.fillText(status[i] === '待命' ? '等待分配任务' : task, 28, 235, 540)
+    v.fillText(tr(status[i] === '待命' ? '等待分配任务' : task), 28, 235, 540)
     for (let j = 0; j < 18; j++) {
       v.fillStyle = ['#50d7c8', '#6391b6', '#f7b262'][j % 3]
       v.fillRect(29 + 30 * j, 292, 22, -8 - ((j * 17 + i) % 27))

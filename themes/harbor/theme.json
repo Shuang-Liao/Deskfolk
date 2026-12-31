@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "月灯港",
+  "nameEn": "Moon Harbor",
+  "base": "harbor",
+  "colors": { "board": "#172548", "trim": "#80c9ce", "accent": "#27627c", "coat": "#6866cf", "hat": "#5c88cb" }
+}

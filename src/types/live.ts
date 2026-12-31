@@ -58,6 +58,21 @@ export interface CodexBridge {
       }) => void,
     ) => () => void
   }
+  themes?: {
+    list(): Promise<{ id: string; manifest: unknown }[]>
+    images(
+      id: string,
+    ): Promise<
+      Partial<
+        Record<
+          'street' | 'lake' | 'ridge' | 'grove' | 'rooms' | 'cabin' | 'harvest' | 'player',
+          Uint8Array
+        >
+      >
+    >
+    create(base: string, player: Uint8Array): Promise<string>
+    open(): Promise<string>
+  }
   storage: StorageAdapter
   run: (op: string, args: unknown) => Promise<LiveState>
   listen: (publish: (state: LiveState) => void) => () => void

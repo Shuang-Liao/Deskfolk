@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { material, baked, diffuse, type Paint } from './materials'
 
 export type Parent = T.Object3D
@@ -34,21 +33,11 @@ export function box(
   w: number,
   h: number,
   d: number,
-  r = 0,
+  _radius = 0,
 ) {
-  // Keep rounded silhouettes on faces and furniture, skip small bevels on software renderers.
-  if (p.userData.lowDetail && r < 0.075) r = 0
-  const o = mesh(
-    p,
-    r
-      ? shape([w, h, d, r].join(), () => mergeVertices(new RoundedBoxGeometry(w, h, d, 1, r)))
-      : shape('cube', () => new T.BoxGeometry()),
-    c,
-    x,
-    y,
-    z,
-  )
-  if (!r) o.scale.set(w, h, d)
+  // Square silhouettes keep the pixel grid legible at overview scale.
+  const o = mesh(p,shape('cube',()=>new T.BoxGeometry()),c,x,y,z)
+  o.scale.set(w,h,d)
   return o
 }
 export function ball(
@@ -61,7 +50,7 @@ export function ball(
   h = w,
   d = w,
 ) {
-  const segments = p.userData.lowDetail ? (Math.min(w, h, d) < 0.1 ? 6 : 8) : 16
+  const segments = 6
   const o = mesh(
     p,
     shape('ball' + segments, () => new T.SphereGeometry(1, segments, Math.floor(segments * 0.75))),
@@ -84,6 +73,7 @@ export function cyl(
   r2 = r,
   n = 16,
 ) {
+  n=Math.min(n,8)
   if (p.userData.lowDetail) n = Math.min(n, r < 0.08 ? 5 : r < 0.3 ? 8 : 12)
   const o = mesh(
     p,

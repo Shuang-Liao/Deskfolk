@@ -10,6 +10,12 @@ contextBridge.exposeInMainWorld('studio', {
           return () => ipcRenderer.removeListener('deskfolk:workspace:event', handler)
         },
       },
+  themes: {
+    list: () => ipcRenderer.invoke('deskfolk:themes:list'),
+    images: (id) => ipcRenderer.invoke('deskfolk:themes:images', id),
+    create: (base, player) => ipcRenderer.invoke('deskfolk:themes:create', base, player),
+    open: () => ipcRenderer.invoke('deskfolk:themes:open'),
+  },
   storage: {
     load: () => ipcRenderer.invoke('deskfolk:storage:load'),
     initialize: (seed) => ipcRenderer.invoke('deskfolk:storage:initialize', seed),

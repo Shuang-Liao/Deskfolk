@@ -26,9 +26,15 @@ export function plant(p: Parent, x: number, y: number, z: number, s = 1, pot = w
     const f = group(a, 0, 0.57, 0)
     f.rotation.y = j * 2.4
     const t = 0.43 + (j % 4) * 0.27,
-      clr = ['#258365', '#4fba72', '#177969', '#89cb61'][j % 4]
-    const leaf = ball(f, clr, 0.24, t * 0.7, 0, 0.16, t * 0.63, 0.085)
+      clr = ['#629342', '#8db842', '#347043', '#bfcc54'][j % 4]
+    const leaf = box(f, clr, 0.24, t * 0.7, 0, 0.25, t * 1.03, 0.15)
     leaf.rotation.z = -0.64 / t
+    if (j % 3 === 0) {
+      const bud = group(f, 0.48, t * 1.14, 0)
+      box(bud, '#ffce55', 0, 0, 0, 0.18, 0.31, 0.18)
+      box(bud, '#ffce55', 0, 0, 0, 0.31, 0.18, 0.18)
+      box(bud, '#f97c42', 0, 0, 0, 0.14, 0.14, 0.23)
+    }
     rod(f, '#388356', [0, 0, 0], [0.24, t * 0.7, 0], 0.02)
   }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { town } from '../composables/town'
 import { attendees } from '../constants/demo'
 import type { Gesture } from '../types/studio'
 import type { Screen } from '../types/live'
@@ -19,6 +20,7 @@ export function createWorld(
   labels: HTMLElement[],
   onNear: (i: number) => void,
   select: (i: number) => void,
+  leave?: () => void,
   real = false,
 ) {
   const layout = layoutFor(people.length)
@@ -32,7 +34,7 @@ export function createWorld(
   const scene = new T.Scene()
   addLights(scene)
   scene.userData.lowDetail = software
-  const { blocks, displays, shell, decorate, deck } = office(scene, layout)
+  const { blocks, displays, shell, decorate, deck, setSky } = office(scene, layout)
   const signs = createSigns(shell, layout)
 
   let meetingNow = false
@@ -65,6 +67,7 @@ export function createWorld(
     halo,
     onNear,
     select,
+    leave,
   })
   const portrait = new T.PerspectiveCamera(42, 1, 0.05, 70)
   let reaction: { index: number; action: Gesture; start: number; panel: number } | undefined
@@ -140,7 +143,12 @@ export function createWorld(
         social?.i === i ? t - social.start : elapsed,
       ),
     )
-    renderer.render(scene, reaction ? closeUp(reaction) : first ? camera.eye : camera.map)
+    setSky(town.moonlight)
+    graphics.draw(
+      scene,
+      reaction ? closeUp(reaction) : first ? camera.eye : camera.map,
+      town.moonlight,
+    )
     dirty = false
   }
   raf = requestAnimationFrame(loop)

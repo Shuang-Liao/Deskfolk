@@ -41,6 +41,7 @@ onMounted(() => {
       Array.from(root.querySelectorAll<HTMLElement>('.ws-label')),
       (i) => (near.value = i),
       (i) => emit('open', i),
+      undefined,
       true,
     )
     world.pause(props.paused)

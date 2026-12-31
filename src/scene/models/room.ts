@@ -1,14 +1,16 @@
+import { paintValley } from '../valley'
 import * as T from 'three'
 import { boss, meeting, type Layout, type Obstacle } from '../layout'
 import { box, cyl, group, batch } from '../helpers/geometry'
 import { ink, white, wood, leg, mint, brass } from '../helpers/materials'
-import { surface, panel, sign } from '../helpers/textures'
+import { tr } from '../../i18n'
+import { localizedSurface, surface, panel, sign } from '../helpers/textures'
 import { chair, plant, mug } from './furniture'
 import { createDesks } from './desks'
 
-const frame = '#245065',
-  wall = '#144f59',
-  rim = '#23364a',
+const frame = '#674039',
+  wall = '#365749',
+  rim = '#56303b',
   walnut = '#a35f3d'
 const rng = (seed: number) => () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -40,41 +42,16 @@ export function office(scene: T.Scene, layout: Layout) {
   floor.wrapT = T.RepeatWrapping
   floor.repeat.y = 1 + e / 14
   box(base, new T.MeshStandardMaterial({ map: floor }), 0, -0.05, e / 2, 26, 0.1, 14 + e)
-  // A skyline texture fills the rear windows in both views.
-  const sky = surface(3072, 550, (v) => {
-    const g = v.createLinearGradient(0, 0, 0, 550)
-    g.addColorStop(0, '#6cbfeb')
-    g.addColorStop(0.62, '#ffe5b1')
-    g.addColorStop(1, '#f5ad8e')
-    v.fillStyle = g
-    v.fillRect(0, 0, 3072, 550)
-    v.fillStyle = '#fff3cc'
-    v.beginPath()
-    v.arc(2030, 139, 77, 0, 7)
-    v.fill()
-    for (let i = 0; i < 36; i++) {
-      v.fillStyle = '#fffcf39c'
-      v.beginPath()
-      v.ellipse(rnd() * 3072, rnd() * 210, 35 + rnd() * 117, 4 + rnd() * 8, 0, 0, 7)
-      v.fill()
-    }
-    for (let l = 0; l < 3; l++)
-      for (let x = -20; x < 3072;) {
-        let w = 38 + rnd() * 92,
-          y = 93 + rnd() * 238 + l * 88
-        v.fillStyle = ['#a5bbc9', '#729cba', '#437294'][l]
-        v.fillRect(x, y, w, 550 - y)
-        v.fillRect(x + w * 0.3, y - 18, w * 0.4, 25)
-        v.fillStyle = '#1b437733'
-        v.fillRect(x, y, w * 0.25, 550 - y)
-        for (let i = x + 7; i < x + w - 5; i += 15)
-          for (let j = y + 14; j < 550; j += 21) {
-            v.fillStyle = rnd() > 0.75 ? '#ffe6a5' : '#d6fcff66'
-            v.fillRect(i, j, 8, 12)
-          }
-        x += w + 3
-      }
-  })
+  const sky = surface(512, 96, (v) => paintValley(v, 512, 96))
+  let nightSky = false
+  function setSky(night: boolean) {
+    if (nightSky === night) return
+    nightSky = night
+    paintValley(sky.image.getContext('2d')!, 512, 96, night)
+    sky.needsUpdate = true
+  }
+  sky.magFilter = T.NearestFilter
+  sky.minFilter = T.NearestFilter
   panel(base, sky, 0, 2.43, -7.04, 26, 4.94)
   for (let i = -6; i <= 6; i++) {
     box(base, frame, i * 2, 2.47, -6.94, 0.095, 4.93, 0.115)
@@ -97,13 +74,13 @@ export function office(scene: T.Scene, layout: Layout) {
     }
   }
   // Illuminated brand on the feature wall.
-  const glow = new T.MeshBasicMaterial({ color: '#5dfff2' })
-  for (let i = -1; i <= 1; i++) {
-    let b = box(base, glow, i * 0.32, 3.81, -6.475, 0.196, i === 0 ? 0.85 : 0.5, 0.08)
-    b.rotation.z = -0.38
-  }
+  const glow = new T.MeshBasicMaterial({ color: '#ffce64' })
+  // Stepped gable on the town hall sign.
+  for (let j = 0; j < 4; j++)
+    box(base, glow, 0, 4.16 - j * 0.11, -6.475, 0.14 + j * 0.28, 0.115, 0.08)
+  for (const s of [-1, 1]) box(base, glow, s * 0.21, 3.63, -6.475, 0.25, 0.32, 0.08)
   sign(base, 'DESKFOLK', 0, 2.94, -6.485, 5.08, 0.93)
-  sign(base, '工 位 小 镇', 0, 2.15, -6.485, 4.04, 0.55, '#89ead6')
+  sign(base, '工 位 小 镇', 0, 2.15, -6.485, 4.04, 0.55, '#ffe9ab')
   for (let i = -5; i <= 5; i++) if (Math.abs(i) > 1) plant(base, i * 2 + 0.38, 0.98, -6.68, 0.37)
   function rug(x: number, z: number, w: number, d: number, c: string) {
     box(base, c, x, 0.023, z, w, 0.046, d, 0.023)
@@ -156,7 +133,8 @@ export function office(scene: T.Scene, layout: Layout) {
   }
   obstacle(10.53, -3.56, 3.4, 3.45)
   box(base, ink, 10.54, 2.63, -6.55, 4.3, 2.42, 0.128, 0.063)
-  const screen = surface(768, 416, (v) => {
+  const heights=Array.from({length:12},()=>-60-120*rnd())
+  const screen = localizedSurface(768, 416, (v) => {
     v.fillStyle = '#0c344a'
     v.fillRect(0, 0, 768, 416)
     v.fillStyle = '#6af7db'
@@ -164,10 +142,10 @@ export function office(scene: T.Scene, layout: Layout) {
     v.fillText('Deskfolk   /   PROJECT  LAB', 38, 55)
     v.fillStyle = '#ffffff'
     v.font = 'bold 47px Microsoft YaHei'
-    v.fillText('研发会议室', 36, 130)
+    v.fillText(tr('研发会议室'), 36, 130)
     for (let i = 0; i < 12; i++) {
       v.fillStyle = i === 4 ? '#ffb056' : '#2ac2b3'
-      v.fillRect(43 + i * 58, 360, 35, -60 - 120 * rnd())
+      v.fillRect(43 + i * 58, 360, 35, heights[i])
     }
   })
   panel(base, screen, 10.54, 2.63, -6.47, 4.12, 2.25)
@@ -255,8 +233,9 @@ export function office(scene: T.Scene, layout: Layout) {
     plant(deck, side * 5.3, 0, 9.52, 1.3)
     box(deck, wall, side * 9.5, 2.5, 7.08, 7, 5, 0.16)
   }
-  for (let i = -6; i <= 6; i++) cyl(deck, frame, i, 0.5, 10.23, 0.05, 1)
-  box(deck, frame, 0, 1, 10.23, 12, 0.1, 0.14)
+  for (let i = -6; i <= 6; i++) if (Math.abs(i) > 1) cyl(deck, frame, i, 0.5, 10.23, 0.05, 1)
+  for (const s of [-1, 1]) box(deck, frame, s * 3.88, 1, 10.23, 4.24, 0.1, 0.14)
+  exitGate(deck, 10.21)
   const additions = [garden, library, deck]
   additions.forEach((g) => {
     batch(g)
@@ -267,9 +246,24 @@ export function office(scene: T.Scene, layout: Layout) {
     additions.forEach((g, i) => (g.visible = ids.includes(i)))
     frontWall.visible = !deck.visible
   }
-  return { blocks, displays, shell, decorate, deck }
+  return { blocks, displays, shell, decorate, deck, setSky }
 }
 
+function exitGate(parent: T.Group, z: number) {
+  const gate = group(parent, 0, 0, z)
+  gate.rotation.y = Math.PI
+  for (const s of [-1, 1]) {
+    box(gate, walnut, s * 1.6, 2, 0, 0.22, 4, 0.22)
+    box(gate, wood, s * 1.6, 2, 0.11, 0.08, 4, 0.1)
+    box(gate, '#ad6038', s * 0.74, 1.7, 0, 1.44, 3.4, 0.1)
+    box(gate, '#78b7ac', s * 0.74, 2.36, 0.089, 1.15, 1.46, 0.05)
+    box(gate, wood, s * 0.74, 2.36, 0.13, 1.15, 0.08, 0.05)
+    box(gate, wood, s * 0.74, 2.36, 0.13, 0.08, 1.46, 0.05)
+    box(gate, brass, s * 0.24, 1.38, 0.14, 0.16, 0.16, 0.14)
+  }
+  box(gate, ink, 0, 3.86, 0, 4, 0.91, 0.22)
+  sign(gate, '溪桥街  ↑  出门', 0, 3.86, 0.12, 3.6, 0.66, '#ffdc84')
+}
 function createShell(scene: T.Scene, e: number) {
   const shell = group(scene)
   box(shell, '#cfe3df', 0, 5.13, e / 2, 26, 0.14, 14 + e)
@@ -282,11 +276,7 @@ function createShell(scene: T.Scene, e: number) {
   const frontWall = group(shell, 0, 0, e)
   box(frontWall, '#164756', 0, 2.5, 7.087, 26, 5, 0.16)
   for (let i = -17; i <= 17; i++) box(frontWall, wood, i * 0.73, 2.5, 6.96, 0.08, 5, 0.09)
-  const front = group(frontWall, 0, 2.7, 6.86)
-  front.rotation.y = Math.PI
-  box(front, ink, 0, 0, 0, 7.7, 2.56, 0.12)
-  sign(front, 'DESKFOLK', 0, 0.3, 0.073, 6.4, 1.16)
-  sign(front, '工 位 小 镇', 0, -0.53, 0.071, 4, 0.62, '#5fffd1')
+  exitGate(frontWall, 6.85)
   batch(frontWall)
   shell.visible = false
   shell.traverse((o) => (o.castShadow = false))

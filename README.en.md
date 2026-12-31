@@ -2,13 +2,58 @@
 
 [简体中文](./README.md) · **English**
 
-Walk through a 3D office to see what your development team is working on. Click a desk to read the latest output, walk up to a teammate to inspect the task history, or open a local Codex session at the supervisor’s desk.
+The desktop app starts with an empty AI workspace. Run `npm.cmd run dev:desktop` for the workspace or `npm.cmd run dev:town` for the town and theme features described below. Each mode has its own roster.
+
+Walk through a pixel-art 3D office to see what your development team is working on. Click a desk to read the latest output, walk up to a teammate to inspect the task history, or open a local Codex session at the supervisor’s desk.
 
 **Windows x64** · **Vue 3** · **Three.js** · **Electron** · [MIT](LICENSE)
 
 ![Offline demo showing 12 desks, the boss’s office, a meeting room and a coffee bar](docs/office.png)
 
 [Quick start](#quick-start) · [Run your town](#run-your-town) · [Connect to local Codex](#connect-to-local-codex) · [Project architecture](#project-architecture) · [Storage and migration](#storage-and-migration) · [Development and testing](#development-and-testing)
+
+## Language and themes
+
+In Settings, choose English or 简体中文. On desktop, select **Create sample** and **Open folder**. Edit the PNGs and palette, then select **Refresh**. Switching themes preserves progress.
+
+[Theme guide](themes/README.en.md) · [Blossom Lane example](examples/themes/blossom) · [Settings preview](docs/themes-en.png)
+
+## Explore Creek Street
+
+![Creek Street and the fountain plaza](docs/street.png)
+
+Walk out through the office entrance in first person or select Creek St in the header. Use WASD or arrow keys, Shift to run, and E to talk. Click a shop to walk inside, then click its keeper to talk. Leave via the mat. Scroll to zoom at the pointer and right-drag to pan. Click the percentage to reset. Return through the blue-roofed studio or press Escape.
+
+The guild offers simulated assignments. Visit the carpenter for furniture, the post office for local notes and staff locations, and the café for a 5, 25 or 45 minute focus timer with an in-app reminder.
+
+[Inside the guild](docs/interior.png) · [Conversation](docs/guild.png) · [Wedding](docs/wedding.png) · [Shared world and panel styles](src/styles/)
+
+## Cedar Grove and the cabin
+
+![Daytime harvest](docs/grove.png)
+
+Take the west road out of Creek Street or select Cedar Grove. M toggles the map. The cabin is in the northwest. Follow the eastern path to the lake.
+
+- **Gather** with 0 for automatic tools or select 1 scythe, 2 pickaxe or 3 axe. Click a target or use E or Space nearby. Move to interrupt. Grass cuts in clusters. Ore takes two hits, trees take three. Each swing costs one energy.
+- **Open your pack** with I to deliver daily orders, improve tools, make a hiking pack or grill a fish to recover 12 energy. Sleeping advances the game day, leaving real focus timers unchanged. Grass, ore and trees return in one, two and three days.
+- **Visit each shopkeeper** to chat, help or bring a daily gift. Confess at six hearts. At ten hearts after two dates on separate days, craft a ring from four wood, six ore and four fiber. Propose and meet at the north arch the following day to exchange vows.
+- **After marriage** your spouse brings a favorite item each morning and adds one extra item per harvest while accompanying you in the grove. Toggle company under Neighbors, or confirm a separation in conversation.
+
+![Moon Harbor grove](docs/moongrove.png)
+
+## Fishing and Starrock Gorge
+
+![Pine Valley lake and fishing piers](docs/lake.png)
+
+Walk east past the carpenter or press G to leave the street. Use M for the map, B for your field journal and Escape to go back. Click a landmark to walk there. The sun or moon button in the header switches between Pine Valley and Moonlit Harbor without resetting your position or progress.
+
+- Click either pier to walk over and cast, or press E at the fishing spot. When a fish bites, press E or click the reel button with the needle in the green zone. Each pier has three fish species. Your journal tracks catches and record lengths.
+- Catch a fish at both piers and visit the fisherman for a title and coins. Look for a pinecone and a fern along the shore.
+- The southwest arch leads to Starrock Gorge. Climb the stairs, gather four minerals and forge a crystal rod at the mine to widen the catch zone.
+
+![Starrock Gorge in Moonlit Harbor](docs/moonridge.png)
+
+The backgrounds and resource sprites are AI-generated. Characters, navigation, casting and animated effects run in the game. Progress stays on this device. Run `npm.cmd run test:explore` and `npm.cmd run test:life` to check navigation, fishing, mining, themes and saves.
 
 ## Quick start
 
@@ -18,13 +63,14 @@ Use Windows x64 with Node.js 24 and npm 11. Run these commands in PowerShell.
 git clone https://github.com/Shuang-Liao/Deskfolk.git
 cd Deskfolk
 npm.cmd ci
-npm.cmd run build
-npm.cmd start
+npm.cmd run dev:desktop
 ```
 
-For a browser preview, install the root dependencies, run `npm.cmd run dev` and open the URL printed by Vite. The browser supports the offline demo, employee edits and display settings. Connecting to local Codex requires the desktop app.
+In the workspace, manage connections under **AI 接口** even with an empty roster. Add providers manually or select **从 CC Switch 导入** to preview compatible providers by app. Importing does not switch providers in CC Switch or copy login tokens. Employees can have an optional default connection. Choose a model for each conversation. Removing a provider preserves its conversations as read-only history.
 
-The app starts in **offline demo mode** on first launch. You can explore without a Codex account. The desktop interface is in Chinese, so the steps below include the labels you’ll see on screen.
+For the following town demo, run `npm.cmd run dev:town`. For a browser preview, install the root dependencies, run `npm.cmd run dev` and open the URL printed by Vite. The browser supports the offline demo, employee edits and display settings. Connecting to local Codex requires the desktop app.
+
+The app starts in **offline demo mode** on first launch. You can explore without a Codex account. You can switch the interface between Chinese and English in Settings.
 
 1. Press **T** and select **发布模拟任务** to start the sample task.
 2. Press **Tab** to find the frontend engineer, Xia Ning (夏柠). At her desk, press **E** and select **提交测试** to send the task for testing.
@@ -40,13 +86,15 @@ The app starts in **offline demo mode** on first launch. You can explore without
 
 ## Run your town
 
+![Sharing coffee and building a bond with a teammate](docs/interaction.jpg)
+
 Open the coin button to see team updates, training, the shop and achievements. Visit a desk and press E. Each of the four interactions earns 5 XP and one bond point per teammate once a day. Gain a level every 20 XP and unlock Focus before choosing a specialization.
 
 Enter a simulated request or accept a random incident. Keyword-based assignments and scripted handoffs cost no model credits and generate no code. Accept a delivery for 25 coins, then buy plants, a bookcase or a walkable terrace. Progress stays on this device. Streaks use local calendar days.
 
 For real collaboration, select the supervisor, enable team collaboration and send the request. Delegation depends on local roles, permissions and Codex support and can use additional credits. Each successful locally initiated turn observed in the app earns 60 coins once. Opening history earns nothing.
 
-Deskfolk 0.3.0 uses a separate desktop profile. It imports saves from the current profile or browser origin during initialization. It does not scan other PHM AI Studio profile directories. Update both the file names and TOML name fields of custom roles to the deskfolk- prefix shown in the examples.
+Deskfolk 0.3.0 uses a separate desktop profile. It imports saves from the current profile or browser origin during initialization. Update both the file names and TOML name fields of custom roles to the deskfolk- prefix shown in the examples.
 
 ## Connect to local Codex
 
@@ -65,7 +113,7 @@ The task panel lists recent sessions for the current account and selected direct
 
 ## Project architecture
 
-The browser preview and Electron desktop app share a Vue interface and a Three.js scene. [main.ts](src/main.ts) waits for storage, injects the adapter and initial data into Vue, then mounts [App.vue](src/App.vue). The root component renders [StudioView.vue](src/views/StudioView.vue), which composes the scene, toolbar and panels.
+The browser preview and Electron town demo share a Vue interface and a Three.js scene. [main.ts](src/main.ts) waits for storage, injects the adapter and initial data into Vue, then mounts [App.vue](src/App.vue). The root component renders [StudioView.vue](src/views/StudioView.vue), which composes the scene, toolbar and panels.
 
 ```mermaid
 flowchart TD
