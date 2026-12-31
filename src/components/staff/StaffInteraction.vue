@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import type { Member } from '../../utils/town'
 import { tr } from '../../i18n'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Hand, Coffee, Heart, MessagesSquare, Sparkles } from 'lucide-vue-next'
-import { town, level, title, saveError } from '../../composables/town'
+import { growth, level, title, saveError } from '../../composables/town'
 import type { Gesture } from '../../types/studio'
 
-const props = defineProps<{ index: number; name: string; progress: string }>()
+const props = defineProps<{ index: Member; name: string; progress: string }>()
 const emit = defineEmits<{ react: [action: Gesture | null] }>()
 const choices = [
   ['wave', Hand, '打招呼'],
@@ -27,7 +28,7 @@ const greetings = [
   '今天轮到你来巡检我的工位啦？',
   '嗨，你上次提的好点子，记下来了吗？',
 ]
-const bond = town.people[props.index].bond
+const bond = growth(props.index).bond
 const score = computed(() => bond.score)
 const today = () => new Date().toDateString()
 const done = computed(() => (bond.day === today() ? bond.done : []))
@@ -40,7 +41,11 @@ const rank = computed(
 const line = computed(() => {
   switch (action.value) {
     case 'wave':
-      return gained.value ? greetings[props.index] : '又见面啦！今天没少往我这儿跑呀。'
+      return gained.value
+        ? typeof props.index === 'number'
+          ? greetings[props.index]
+          : '嗨，今天一起加油！'
+        : '又见面啦！今天没少往我这儿跑呀。'
     case 'coffee':
       return gained.value ? '好香！先让我喝一口……谢谢老板！' : '杯子还热着呢，下杯留给你吧！'
     case 'cheer':
@@ -61,7 +66,7 @@ function interact(next: Gesture) {
   gained.value = !done.value.includes(next)
   if (gained.value) {
     bond.score++
-    town.people[props.index].xp += 5
+    growth(props.index).xp += 5
     bond.done.push(next)
   }
   emit('react', next)

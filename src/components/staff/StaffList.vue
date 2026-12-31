@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { BriefcaseBusiness, MapPin } from 'lucide-vue-next'
-import { OFFICE } from '../../constants/studio'
 import { useLive } from '../../composables/useLive'
 import { roster } from '../../constants/people'
 import type { Person } from '../../types/person'
 import type { Workstation } from '../../types/studio'
 
+const desktop = !!window.studio?.workspace
 const { live, screens, state, task } = useLive()
 
 defineProps<{ team: Person[]; stations: Workstation[] }>()
@@ -14,7 +14,7 @@ const emit = defineEmits<{ open: [index: number]; locate: [index: number] }>()
 </script>
 
 <template>
-  <p v-if="live">
+  <p v-if="live && !desktop">
     {{ tr('已配置') }} {{ state.roles.filter((r) => r.ok).length }} / {{ team.length }}
     {{ tr('个岗位 ·') }}
     {{
@@ -33,14 +33,15 @@ const emit = defineEmits<{ open: [index: number]; locate: [index: number] }>()
           String(i + 1).padStart(2, '0')
         }}</b><span
           >{{ tr(p.name) }}<small>{{ tr(stations[i].role) }}</small></span
-        ><em :class="{ green: live ? !!screens[i].id : stations[i].status !== '待命' }">{{
-          tr(stations[i].status)
-        }}</em>
+        ><em
+          :class="{ green: live && !desktop ? !!screens[i].id : stations[i].status !== '待命' }"
+          >{{ tr(stations[i].status) }}</em
+        >
       </button>
       <button @click="emit('locate', i)" :title="tr('前往' + p.name)"><MapPin /></button>
     </div>
   </div>
-  <button class="outline" @click="emit('locate', OFFICE)">
+  <button class="outline" @click="emit('locate', team.length)">
     <BriefcaseBusiness />{{ tr('回到老板办公室') }}
   </button>
 </template>

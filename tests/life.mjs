@@ -1,3 +1,4 @@
+import { openTown } from './desktop-town.mjs'
 import { _electron as electron } from 'playwright-core'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -10,7 +11,6 @@ const app = await electron.launch({
     '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'deskfolk-life-')),
     '.',
     '--deskfolk-dev',
-    '--deskfolk-demo',
     '--deskfolk-test-hidden',
   ],
 })
@@ -20,7 +20,10 @@ w.on('pageerror', (e) => {
   errors.push(e.message)
   console.error(e.message)
 })
-w.setDefaultTimeout(18000)
+// Hidden Electron windows can deliver only a few animation frames per second.
+// Wait for the same stored milestones even on a software renderer.
+const animationTimeout = 45000
+w.setDefaultTimeout(animationTimeout)
 const press = (key) => w.keyboard.press(key),
   esc = () => press('Escape')
 const hit = (name) => w.getByRole('button', { name, exact: true }).click()
@@ -32,7 +35,7 @@ const snap = async (name) => {
 const waitFor = async (predicate) => {
   const start = Date.now()
   while (!predicate((await progress()) ?? { items: {} })) {
-    if (Date.now() - start > 16000) throw Error('Progress stalled')
+    if (Date.now() - start > animationTimeout) throw Error('Progress stalled')
     await w.waitForTimeout(100)
   }
 }
@@ -58,7 +61,7 @@ const sleep = async () => {
   await esc()
 }
 try {
-  await w.locator('.pin').first().waitFor()
+  await openTown(w, 0)
   // Load an older town without field or social data.
   await w.evaluate(async () => {
     const { progress } = await window.studio.storage.load()
@@ -71,7 +74,7 @@ try {
   await w.locator('.pin').first().waitFor()
   await hit('溪桥街')
   await hit('杉风林场 →')
-  await w.locator('.grove').waitFor()
+  await w.locator('.grove .mapZoom').getByText('255%', { exact: true }).waitFor()
   await snap('grove')
   await w.mouse.move(450, 470)
   await w.mouse.wheel(0, -135)
@@ -151,14 +154,14 @@ try {
   await esc()
   await hit('杉风林场 →')
   await w.locator('.grove').waitFor()
-  await w.waitForTimeout(260)
+  await w.locator('.grove .mapZoom').getByText('255%', { exact: true }).waitFor()
   await overview()
   await hit('花拱门')
   await w.getByRole('dialog', { name: '婚礼' }).waitFor()
   await snap('wedding')
   await hit('我愿意')
   await waitFor((l) => l.wedding === 3)
-  await hit('切换至月灯港')
+  await w.locator('.theme-choice select').selectOption('town:harbor')
   await snap('spouse')
   await sleep()
   await waitFor((l) => l.day === 4)

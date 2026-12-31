@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { town } from '../composables/town'
-import { attendees } from '../constants/demo'
+import { attendees as defaultAttendees } from '../constants/demo'
 import type { Gesture } from '../types/studio'
 import type { Screen } from '../types/live'
 import type { Person } from '../types/person'
@@ -24,6 +24,8 @@ export function createWorld(
   real = false,
 ) {
   const layout = layoutFor(people.length)
+  let classic = real && town.desktopTheme === 'studio'
+  let night = town.moonlight
   const { points } = layout
   let dirty = true
   const camera = createCamera(layout, labels, () => {
@@ -35,35 +37,45 @@ export function createWorld(
   addLights(scene)
   scene.userData.lowDetail = software
   const { blocks, displays, shell, decorate, deck, setSky } = office(scene, layout)
-  const signs = createSigns(shell, layout)
+  // Overhead name boards are only visible inside the room.
+  let signs: ReturnType<typeof createSigns> | undefined
+  let updateBoards = () => {}
+  setSky(night, classic)
 
+  let attendees = defaultAttendees
   let meetingNow = false
   const workers = people.map((p, i) => make(i, p.style))
   function make(i: number, style: number) {
     const h = human(scene, style, true),
       pt = points[i]
+    h.setClassic(classic)
     h.root.position.set(pt.x, 0, pt.z - 0.62)
     return h
   }
-  const boss = human(scene, 1, false)
-  boss.root.position.set(0, 0, 5.88)
-  boss.root.rotation.y = Math.PI
-  shadow(boss.root, 0, 0, 1.24, 0.98)
+  // The desktop camera needs a position, but only saved staff appear in the office.
+  const boss = real ? null : human(scene, 1, false)
+  boss?.setClassic(false)
+  const avatar = boss?.root ?? new T.Group()
+  avatar.position.set(0, 0, 5.88)
+  avatar.rotation.y = Math.PI
+  if (boss) shadow(avatar, 0, 0, 1.24, 0.98)
   const halo = group(scene)
-  const hoop = new T.Mesh(
-    new T.RingGeometry(0.65, 0.711, 48),
-    new T.MeshBasicMaterial({ color: '#78ffeb', side: T.DoubleSide }),
-  )
-  halo.add(hoop)
-  hoop.rotation.x = -Math.PI / 2
-  halo.position.set(0, 0.034, 5.88)
+  if (boss) {
+    const hoop = new T.Mesh(
+      new T.RingGeometry(0.65, 0.711, 48),
+      new T.MeshBasicMaterial({ color: '#78ffeb', side: T.DoubleSide }),
+    )
+    halo.add(hoop)
+    hoop.rotation.x = -Math.PI / 2
+    halo.position.set(0, 0.034, 5.88)
+  }
   const controls = createControls({
     layout,
     canvas,
     camera,
     expanded: () => deck.visible,
     blocks,
-    avatar: boss.root,
+    avatar,
     halo,
     onNear,
     select,
@@ -118,13 +130,41 @@ export function createWorld(
     const { first, paused } = controls
     const elapsed = reaction ? (ms - reaction.start) / 1000 : 0
     const animating = reaction && elapsed < 2.5
-    if (document.hidden || (!dirty && ((paused && !animating) || ms - last < (first ? 15 : 32))))
-      return
+    if (document.hidden) return
+    const studio = real && town.desktopTheme === 'studio'
+    if (classic !== studio || night !== town.moonlight) {
+      classic = studio
+      night = town.moonlight
+      setSky(night, classic)
+      for (const worker of workers) worker.setClassic(classic)
+      visitor?.setClassic(classic)
+      renderer.shadowMap.needsUpdate = true
+      dirty = true
+    }
+    const moving = first && controls.moving
+    if (!dirty) {
+      if ((paused && !animating) || (!moving && !workers.length && !boss)) return
+      // Idle desks only have small head and hand movements. Camera input, work
+      // and interactions keep their own cadence regardless of the roster size.
+      const busy = moving || animating || social || meetingNow || active.some((i) => i >= 0)
+      const interval = busy
+        ? first
+          ? 15
+          : software
+            ? 65
+            : 32
+        : !document.hasFocus()
+          ? 500
+          : software
+            ? 165
+            : 65
+      if (ms - last < interval) return
+    }
     const dt = Math.min(0.075, (ms - last) / 1000),
       t = ms / 1000
     last = ms
     if (first) controls.walk(paused ? 0 : dt, t)
-    else boss.animate(t, false)
+    else boss?.animate(t, false)
     visit(t)
     workers.forEach((h, i) =>
       h.animate(
@@ -143,11 +183,11 @@ export function createWorld(
         social?.i === i ? t - social.start : elapsed,
       ),
     )
-    setSky(town.moonlight)
     graphics.draw(
       scene,
       reaction ? closeUp(reaction) : first ? camera.eye : camera.map,
-      town.moonlight,
+      night,
+      classic,
     )
     dirty = false
   }
@@ -161,9 +201,11 @@ export function createWorld(
     },
     activity(i: number, kind: number) {
       endActivity()
+      dirty = true
       social = { i, kind, start: performance.now() / 1000 }
       if (kind === 2) {
         visitor = human(scene, styles[i], false)
+        visitor.setClassic(classic)
         workers[i].root.visible = false
       }
     },
@@ -180,7 +222,11 @@ export function createWorld(
     },
     mode(first: boolean) {
       controls.mode(first)
-      boss.root.visible = halo.visible = !first
+      if (first && !signs) {
+        signs = createSigns(shell, layout)
+        updateBoards()
+      }
+      if (boss) avatar.visible = halo.visible = !first
       shell.visible = first
       dirty = true
       renderer.shadowMap.needsUpdate = true
@@ -201,12 +247,17 @@ export function createWorld(
     update(
       people: Person[],
       states: string[],
-      title: string,
+      titles: string[],
       meeting: boolean,
       screens?: Screen[],
+      participants = defaultAttendees,
     ) {
+      attendees = participants
       if (meetingNow !== meeting) renderer.shadowMap.needsUpdate = true
       meetingNow = meeting
+      for (let i = 0; i < people.length; i++) {
+        if (styles[i] !== people[i].style) this.replace(i, people[i].style)
+      }
       workers.forEach((h, i) => {
         const index = attendees.indexOf(i),
           atMeeting = index >= 0 && meeting
@@ -215,8 +266,11 @@ export function createWorld(
         else h.root.position.set(p.x, 0, p.z - 0.62)
         h.root.rotation.y = atMeeting ? (index === 1 ? Math.PI / 2 : -Math.PI / 2) : 0
       })
-      updateSigns(signs, people, states, title, screens)
-      updateDisplays(displays, people, states, title, real, screens)
+      updateBoards = () => {
+        if (signs) updateSigns(signs, people, states, titles, screens)
+      }
+      updateBoards()
+      updateDisplays(displays, people, states, titles, real, screens)
       active = states.map((s, i) => (s === '工作中' || s === '模拟协作' ? i : -1))
       dirty = true
     },
@@ -227,6 +281,7 @@ export function createWorld(
       workers[i].root.removeFromParent()
       styles[i] = style
       workers[i] = make(i, style)
+      dirty = true
       renderer.shadowMap.needsUpdate = true
     },
     dispose() {

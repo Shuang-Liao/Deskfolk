@@ -1,3 +1,4 @@
+import { openTown } from './desktop-town.mjs'
 import { _electron as electron } from 'playwright-core'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -9,7 +10,6 @@ const app = await electron.launch({
   args: [
     '--user-data-dir=' + user,
     ...(packaged ? [] : ['.', '--deskfolk-dev']),
-    '--deskfolk-demo',
     '--deskfolk-test-hidden',
   ],
   ...(packaged ? { executablePath: resolve(packaged), cwd: tmpdir() } : {}),
@@ -31,10 +31,10 @@ try {
     await w.screenshot({ path: join(tmpdir(), 'studio' + name + '.png') })
   }
   await w.locator('.load').waitFor({ state: 'hidden' })
-  await w.locator('.pin').first().waitFor()
+  await openTown(w, 12)
   assert.equal(await w.locator('.pin').count(), 15)
   await w.mouse.move(10, 50)
-  if ((await w.locator('.demo').innerText()).includes('Codex')) {
+  if (await w.locator('nav .mainBtn').filter({ hasText: 'Codex' }).count()) {
     await w.getByTitle('工作室设置').click()
     await button('切换到离线模拟')
     await w.mouse.move(10, 50)
@@ -70,7 +70,7 @@ try {
       await snap('Work')
     }
     await press('e')
-    await w.locator('.hero h3').filter({ hasText: names[i] }).waitFor()
+    await w.locator('.desk-id h2').filter({ hasText: names[i] }).waitFor()
     await press('Escape')
   }
   console.log('12/12 employee positions and E interactions')
@@ -120,11 +120,12 @@ try {
   await press('f')
   await press('Tab')
   await w.locator('.employee button').first().click()
-  await w.getByTitle('编辑员工').click()
-  await w.locator('aside input').first().fill('测试姓名')
-  await w.locator('select').selectOption('8')
-  await button('保存资料')
-  await w.locator('.hero h3').filter({ hasText: '测试姓名' }).waitFor()
+  const canvas = await w.locator('.ws-office canvas').first().elementHandle()
+  await w.getByTitle('配置员工').click()
+  await w.getByLabel('姓名').fill('测试姓名')
+  await button('保存修改')
+  await w.locator('.desk-id h2').filter({ hasText: '测试姓名' }).waitFor()
+  assert.ok(await canvas.evaluate((element) => element.isConnected))
   await press('Escape')
   await w.reload()
   await w.locator('.pin').filter({ hasText: '测试姓名' }).waitFor()

@@ -1,3 +1,4 @@
+import { openTown } from './desktop-town.mjs'
 import { _electron as electron } from 'playwright-core'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -6,25 +7,19 @@ import assert from 'node:assert/strict'
 
 const user = mkdtempSync(join(tmpdir(), 'studio-bond-'))
 const app = await electron.launch({
-  args: [
-    '--user-data-dir=' + user,
-    '.',
-    '--deskfolk-dev',
-    '--deskfolk-demo',
-    '--deskfolk-test-hidden',
-  ],
+  args: ['--user-data-dir=' + user, '.', '--deskfolk-dev', '--deskfolk-test-hidden'],
 })
 try {
   const w = await app.firstWindow()
   const errors = []
   w.on('pageerror', (e) => errors.push(e.message))
-  w.setDefaultTimeout(15000)
+  w.setDefaultTimeout(32000)
   async function visit(i) {
     await w.locator('.load').waitFor({ state: 'hidden' })
     await w.locator('.pin').nth(i).click()
     await w.locator('.bond').waitFor()
   }
-  await w.locator('.pin').first().waitFor()
+  await openTown(w, 12)
   await w.mouse.move(10, 50)
   await w.waitForTimeout(600)
   await w.screenshot({ path: join(tmpdir(), 'deskfolk-office.png') })
@@ -44,7 +39,13 @@ try {
   await visit(3)
   assert.equal(await w.locator('.bondHead span').innerText(), '默契 0')
   await w.reload()
+  const theme = w.getByRole('combobox', { name: '主题', exact: true })
+  assert.equal(await theme.inputValue(), 'town')
   await visit(4)
+  await theme.selectOption('studio')
+  await w.getByRole('button', { name: '送咖啡', exact: true }).click()
+  assert.equal(await w.locator('.bondHead span').innerText(), '默契 4')
+  await theme.selectOption('town')
   assert.equal(await w.locator('.bondHead span').innerText(), '默契 4')
   await w.keyboard.press('Escape')
   const button = (name) => w.getByRole('button', { name, exact: true }).click()
@@ -59,11 +60,19 @@ try {
   await button('动态')
   await w.getByPlaceholder('例如，优化手机端登录页').fill('优化手机端登录页')
   await button('开工')
+  const assignment = w.locator('.assignment-plan select')
+  assert.equal(await assignment.count(), 3)
+  assert.equal(await assignment.nth(1).inputValue(), '6')
+  await assignment.first().selectOption('3')
+  await button('确认开工')
+  await w.locator('.flow').filter({ hasText: '顾岩' }).waitFor()
+  await theme.selectOption('studio')
   await w.locator('.flow').filter({ hasText: '陆远' }).waitFor()
   await button('验收模拟项目')
   await button('成就')
   await w.getByText('已解锁', { exact: true }).first().waitFor()
   await w.reload()
+  assert.equal(await theme.inputValue(), 'studio')
   await button('经营小镇')
   assert.match(await w.locator('.balance').innerText(), /30 金币/)
   assert.deepEqual(errors, [])

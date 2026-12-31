@@ -1,4 +1,5 @@
 import type { StorageAdapter } from '../../types/storage'
+import { STAFF_COUNT } from '../../constants/studio'
 import { isTeam } from '../../utils/team'
 import { openIndexedDB } from './indexedDb'
 import { readLegacySeed } from './legacy'
@@ -11,6 +12,19 @@ async function selectAdapter(): Promise<StorageAdapter> {
 
 export async function openStorage() {
   const adapter = await selectAdapter()
+  if (window.studio?.workspace) {
+    const snapshot = await adapter.load()
+    if (!snapshot) throw Error('工作室存档读取失败')
+    const progress = snapshot.progress
+    if (
+      progress &&
+      (!Array.isArray(progress.people) ||
+        progress.people.length !== STAFF_COUNT ||
+        !Array.isArray(progress.paid))
+    )
+      throw Error('小镇存档格式无效')
+    return { adapter, ...snapshot, preferences: { ...snapshot.preferences } }
+  }
   const { employees, preferences, progress } =
     (await adapter.load()) ?? (await adapter.initialize(readLegacySeed()))
   if (

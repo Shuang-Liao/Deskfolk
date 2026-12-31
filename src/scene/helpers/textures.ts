@@ -4,14 +4,21 @@ import { tr } from '../../i18n'
 import * as T from 'three'
 import { mesh, shape, type Parent } from './geometry'
 
-export function surface(w: number, h: number, paint: (v: CanvasRenderingContext2D) => void) {
+export function surface(
+  w: number,
+  h: number,
+  paint: (v: CanvasRenderingContext2D) => void,
+  scale = 1,
+) {
   const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  paint(canvas.getContext('2d')!)
+  canvas.width = Math.round(w * scale)
+  canvas.height = Math.round(h * scale)
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(canvas.width / w, canvas.height / h)
+  paint(ctx)
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
-  tex.anisotropy = 4
+  tex.anisotropy = scale < 1 ? 1 : 4
   return tex
 }
 export function panel(
@@ -37,8 +44,9 @@ export function localizedSurface(
   w: number,
   h: number,
   paint: (v: CanvasRenderingContext2D) => void,
+  scale = 1,
 ) {
-  const tex = surface(w, h, paint)
+  const tex = surface(w, h, paint, scale)
   const stop = watch(
     () => town.locale,
     () => {
@@ -63,13 +71,18 @@ export function sign(
 ) {
   panel(
     p,
-    localizedSurface(1024, 168, (v) => {
-      v.font = 'bold 110px "Microsoft YaHei",Arial'
-      v.fillStyle = color
-      v.textAlign = 'center'
-      v.textBaseline = 'middle'
-      v.fillText(tr(s), 512, 87, 1000)
-    }),
+    localizedSurface(
+      1024,
+      168,
+      (v) => {
+        v.font = 'bold 110px "Microsoft YaHei",Arial'
+        v.fillStyle = color
+        v.textAlign = 'center'
+        v.textBaseline = 'middle'
+        v.fillText(tr(s), 512, 87, 1000)
+      },
+      Math.min(1, w / 3, p.userData.lowDetail ? 0.5 : 1),
+    ),
     x,
     y,
     z,

@@ -2,9 +2,9 @@
 
 [简体中文](./README.md) · **English**
 
-The desktop app starts with an empty AI workspace. Run `npm.cmd run dev:desktop` for the workspace or `npm.cmd run dev:town` for the town and theme features described below. Each mode has its own roster.
+Run `npm.cmd run dev:desktop`. The app opens in the original 3D **AI 工作室** on first launch. The top-left **Theme** menu lists **AI Studio**, **Pine Valley**, **Moon Harbor**, and any personal themes. Deskfolk remembers the selection. All themes share your employees, conversations, tasks and town progress. The roster starts empty. Add employees with **添加员工**.
 
-Walk through a pixel-art 3D office to see what your development team is working on. Click a desk to read the latest output, walk up to a teammate to inspect the task history, or open a local Codex session at the supervisor’s desk.
+Click an employee in any theme to chat and interact in the same side panel. Set their provider and model under **配置员工**. The first message creates the conversation. Each employee keeps their own prompt, skills, tool permissions and conversations.
 
 **Windows x64** · **Vue 3** · **Three.js** · **Electron** · [MIT](LICENSE)
 
@@ -22,7 +22,7 @@ In Settings, choose English or 简体中文. On desktop, select **Create sample*
 
 ![Creek Street and the fountain plaza](docs/street.png)
 
-Walk out through the office entrance in first person or select Creek St in the header. Use WASD or arrow keys, Shift to run, and E to talk. Click a shop to walk inside, then click its keeper to talk. Leave via the mat. Scroll to zoom at the pointer and right-drag to pan. Click the percentage to reset. Return through the blue-roofed studio or press Escape.
+Walk out through the office entrance in first person or select Creek St in the bottom toolbar. Use WASD or arrow keys, Shift to run, and E to talk. Click a shop to walk inside, then click its keeper to talk. Leave via the mat. Scroll to zoom at the pointer and right-drag to pan. Click the percentage to reset. Return through the blue-roofed studio or press Escape.
 
 The guild offers simulated assignments. Visit the carpenter for furniture, the post office for local notes and staff locations, and the café for a 5, 25 or 45 minute focus timer with an in-app reminder.
 
@@ -45,7 +45,7 @@ Take the west road out of Creek Street or select Cedar Grove. M toggles the map.
 
 ![Pine Valley lake and fishing piers](docs/lake.png)
 
-Walk east past the carpenter or press G to leave the street. Use M for the map, B for your field journal and Escape to go back. Click a landmark to walk there. The sun or moon button in the header switches between Pine Valley and Moonlit Harbor without resetting your position or progress.
+Walk east past the carpenter or press G to leave the street. Use M for the map, B for your field journal and Escape to go back. Click a landmark to walk there. The Theme menu switches between Pine Valley and Moon Harbor without resetting your position or progress.
 
 - Click either pier to walk over and cast, or press E at the fishing spot. When a fish bites, press E or click the reel button with the needle in the green zone. Each pier has three fish species. Your journal tracks catches and record lengths.
 - Catch a fish at both piers and visit the fisherman for a title and coins. Look for a pinecone and a fern along the shore.
@@ -66,15 +66,17 @@ npm.cmd ci
 npm.cmd run dev:desktop
 ```
 
-In the workspace, manage connections under **AI 接口** even with an empty roster. Add providers manually or select **从 CC Switch 导入** to preview compatible providers by app. Importing does not switch providers in CC Switch or copy login tokens. Employees can have an optional default connection. Choose a model for each conversation. Removing a provider preserves its conversations as read-only history.
+In the workspace, manage connections under **AI 接口** even with an empty roster. Filter saved connections by provider in the sidebar. Manual entry and **从 CC Switch 导入** open separate dialogs. Local Codex connections with only `default` load available models automatically. Use **刷新模型** to refresh the list. Importing does not switch providers in CC Switch or copy login tokens. Set up the employee’s connection before sending a first message. Removing a provider preserves its conversations as read-only history.
 
-For the following town demo, run `npm.cmd run dev:town`. For a browser preview, install the root dependencies, run `npm.cmd run dev` and open the URL printed by Vite. The browser supports the offline demo, employee edits and display settings. Connecting to local Codex requires the desktop app.
+In **项目管理**, import one or more local directories and activate one for the entire team. The selection persists across launches. Switch projects temporarily in the employee panel to work with another directory and its own history. Close the panel or choose **恢复全局** to follow the active project again. Ordinary chat has no project directory. Removing a project leaves its files untouched and its conversations read-only until you reimport it.
 
-The app starts in **offline demo mode** on first launch. You can explore without a Codex account. You can switch the interface between Chinese and English in Settings.
+For a browser preview, install the root dependencies, run `npm.cmd run dev` and open the URL printed by Vite. The browser supports the offline demo, employee edits and display settings. Connecting to local Codex requires the desktop app.
+
+The sample task runs locally without a Codex account. Add an employee before starting. The browser preview has its own example roster.
 
 1. Press **T** and select **发布模拟任务** to start the sample task.
-2. Press **Tab** to find the frontend engineer, Xia Ning (夏柠). At her desk, press **E** and select **提交测试** to send the task for testing.
-3. Visit the tester, Xu Nuo (许诺), and select **通过复核** to approve the review.
+2. Press **Tab** to locate the assigned developer. Press **E** to visit a desk or use **T** to submit the work for review.
+3. Choose **通过复核** to approve the review.
 4. Return to the boss’s office to accept the work (**确认验收**) or send it back (**退回**). Demo tasks last until you close the app.
 
 | Action | Keys |
@@ -90,7 +92,7 @@ The app starts in **offline demo mode** on first launch. You can explore without
 
 Open the coin button to see team updates, training, the shop and achievements. Visit a desk and press E. Each of the four interactions earns 5 XP and one bond point per teammate once a day. Gain a level every 20 XP and unlock Focus before choosing a specialization.
 
-Enter a simulated request or accept a random incident. Keyword-based assignments and scripted handoffs cost no model credits and generate no code. Accept a delivery for 25 coins, then buy plants, a bookcase or a walkable terrace. Progress stays on this device. Streaks use local calendar days.
+Employee events pause when the roster is empty. Once you add employees, they can report issues, suggest improvements and request meetings. One employee works alone. Two split execution and review. With three or more, Deskfolk suggests three people by role. Adjust the assignments before starting. Simulated work costs no model credits and generates no code. Accept a delivery for 25 coins.
 
 For real collaboration, select the supervisor, enable team collaboration and send the request. Delegation depends on local roles, permissions and Codex support and can use additional credits. Each successful locally initiated turn observed in the app earns 60 coins once. Opening history earns nothing.
 
@@ -101,7 +103,7 @@ Deskfolk 0.3.0 uses a separate desktop profile. It imports saves from the curren
 1. Run `npm.cmd ci --prefix tools` from the repository root to install the pinned Codex CLI. Sign in to Codex locally with your own account, then restart the app.
 2. Open settings (**工作室设置**) and select **切换到真实 Codex**. Press **T**, click **选择项目** and choose the [examples/workspace](examples/workspace) folder. You should see **12 / 12 份岗位配置**, meaning all 12 role profiles loaded.
 3. Choose the tester (**测试工程师**), keep the task read-only and send “Based on README.md, suggest three test cases for the task board.” This request uses your Codex account and quota.
-4. Read the output on the desk monitor or press **E** for details. A desk shows a linked subtask only when Codex reports a matching role. The profile count tells you how many roles are configured. It does not indicate how many tasks are running.
+4. Read the output in the Codex workbench. Its 12 role profiles are independent of your employee roster.
 
 ### Use your own project
 
@@ -113,12 +115,14 @@ The task panel lists recent sessions for the current account and selected direct
 
 ## Project architecture
 
-The browser preview and Electron town demo share a Vue interface and a Three.js scene. [main.ts](src/main.ts) waits for storage, injects the adapter and initial data into Vue, then mounts [App.vue](src/App.vue). The root component renders [StudioView.vue](src/views/StudioView.vue), which composes the scene, toolbar and panels.
+[App.vue](src/App.vue) mounts [StudioView.vue](src/views/StudioView.vue) for both themes. On desktop, [Workspace.vue](src/workspace/Workspace.vue) provides employee management, tools and chat. Changing themes keeps the scene, subscriptions and timers mounted.
 
 ```mermaid
 flowchart TD
   Entry["index.html → src/main.ts"] --> Storage["openStorage()"]
   Entry --> Root["App.vue → StudioView.vue"]
+  Root --> Workspace["Desktop · Workspace.vue"] --> Preload
+  IPC --> AI["workspace/store.cjs"] --> DB
   Root --> UI["components/"]
   Root --> Logic["composables/"]
   UI --> Logic
@@ -168,7 +172,7 @@ flowchart TD
 | `useScene`, `useKeyboard` | Sync employees, tasks and screen content to `createWorld()`. Handle the camera, quality, navigation and shortcuts. |
 | `usePanel`, `useToast` | Control panels, selected desks, scene pausing and transient notifications. |
 
-**Employee edits** travel from a save event in `StaffEditor` through `StudioView` and `useTeam.saveMember` to the adapter’s `updateEmployee` method. Changing an appearance replaces only that desk’s character. Editing a demo role leaves Codex role profiles intact.
+**Employee edits** use `StaffForm` and `saveStaff` on desktop and `StaffEditor` in the offline browser preview. Desktop growth and event records use stable employee IDs.
 
 **Live tasks** go from `CodexPanel` through `useLive` to the desktop bridge. The main process checks the project and permissions before calling local Codex over RPC. Updates arrive over `deskfolk:state`. The `buildScreens` and `getStations` helpers convert them to monitor content and desk status. The browser preview runs the demo only.
 
@@ -187,9 +191,9 @@ flowchart TD
 
 | Method | Behavior |
 | --- | --- |
-| `load()` | Return employees in desk order and their settings, or `null` for an empty database. |
-| `initialize(seed)` | Recheck inside a transaction and seed 12 employees, desk assignments and initial preferences once. If multiple tabs start together, the first committed data wins. |
-| `updateEmployee(id, person)` | Update one employee’s name, demo role and appearance by stable ID, preserving the desk assignment. |
+| `load()` | Load town progress and preferences on desktop. The browser preview also loads its roster or returns `null` for an empty database. |
+| `initialize(seed)` | In the browser preview, seed 12 employees, desk assignments and initial preferences once. If multiple tabs start together, the first committed data wins. |
+| `updateEmployee(id, person)` | In the browser preview, update one employee’s name, demo role and appearance by stable ID, preserving the desk assignment. |
 | `saveTown(progress)` | Save town progress, including employee bonds and interaction rewards, in a single transaction. |
 | `setPreference(key, value)` | Save a boolean for `live` (Codex mode), `tags` (desk labels) or `high` (high-quality rendering). Without a saved quality setting, the renderer picks a device-dependent default. |
 
@@ -199,7 +203,7 @@ Use `useStorage()` to obtain the initialized adapter. If saving fails, the UI wa
 
 | Data | IndexedDB | SQLite |
 | --- | --- | --- |
-| Employees and desks | `employees` has an `id` primary key and a unique `slot` index. | `employees` stores profiles. `workstations.employee_id` uniquely references an employee. Desk slots range from 0 to 11. |
+| Employees and desks | Offline demo roster | `staff_profiles` and `staff_desks` store your employees. Older demo data stays separate. |
 | Mode and display settings | `preferences` by key | `preferences` by key |
 | Town progress and employee bonds | `town` stores one snapshot. | `town_progress` stores the same snapshot as JSON. |
 | Projects and session selection | Local task dispatch is unavailable in the browser. | `projects` stores paths. `codex_sessions` retains the latest 200 Studio-created session links with their slots and write flags. `studio_selection` records the current project and watched thread. |
@@ -209,7 +213,7 @@ Watching an external thread does not grant ownership. The main process manages p
 
 ### Upgrading from an earlier version
 
-1. On an empty database, [the importer](src/services/storage/legacy.ts) reads the current environment’s `deskfolk-team` (falling back to `phm-team`) and `studio-live` keys from `localStorage`. It imports town progress from `deskfolk-town-v1` and bonds from `studio-bond-v1-<slot>`. With no legacy data, Studio uses the default team and offline mode.
+1. Desktop retains old demo records separately. Previous desk assignments and progress never create new employees or grant rewards to new occupants. The browser preview uses [the importer](src/services/storage/legacy.ts) for legacy data on first launch.
 2. On the first initialization of desktop session selection, the main process reads `codex-studio.json` from the user data directory. An explicit `watchId: null` preserves a decision to stop watching. If the field is absent, Studio looks for the latest linked session in the same project.
 3. After successful migration, Studio uses the new databases and leaves the old keys and file intact. An import failure rolls back its transaction. If startup reports malformed legacy data, back up and correct the indicated data before restarting.
 
@@ -221,15 +225,25 @@ Watching an external thread does not grant ownership. The main process manages p
 
 ## Development and testing
 
+Use `npm.cmd run dev:desktop` for both desktop themes.
+
+### Optional testing and debugging
+
 | Command | Purpose |
 | --- | --- |
 | `npm.cmd run dev` | Run the offline scene in a browser with Vite. |
 | `npm.cmd run test:storage` | Check SQLite, Electron IPC, IndexedDB, migration and concurrent initialization with temporary profiles. No build is required. |
-| `npm.cmd run test:town` | Check rewards, interactions and save restoration. The desktop portion requires an existing renderer build. |
+| `npm.cmd run test:town` | Check rewards, interactions and save restoration. The desktop test uses a temporary profile. |
 | `npm.cmd run test:bridge` | Test session handling, permissions, terminal checks and role profiles with simulated events. |
-| `npm.cmd test` | After building, run Electron interaction tests with a temporary user profile. |
-| `npm.cmd run package` | After installing the tools dependencies, build the Windows x64 app and ZIP archive under `release/`. |
+| `npm.cmd test` | Run Electron interaction tests with a temporary user profile. |
+| `npm.cmd run test:workspace` | Test employees, connections, tools and permissions. |
+| `npm.cmd run test:themes` | Test language, appearance and custom themes. |
+| `npm.cmd run test:explore` and `npm.cmd run test:life` | Check exploration, harvesting, fishing and residents. |
 
 Storage tests use Node.js 24, the Electron installation in this project and a local Chrome installation. For Edge, set `$env:DESKFOLK_BROWSER = 'msedge'` in PowerShell first. The tests use isolated data and require no Codex login.
 
 This repository includes the source code and sample configuration. Third-party dependencies retain their own licenses.
+
+### Windows releases
+
+After installing the tools dependencies, `npm.cmd run package` generates the Windows x64 app and ZIP under `release/`.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { Info, Minus, MousePointer2, Plus, Scan, Tag } from 'lucide-vue-next'
-import { STAFF_COUNT } from '../../constants/studio'
+import { places } from '../../constants/studio'
 import type { Workstation } from '../../types/studio'
 
 defineProps<{ fp: boolean; near: number; stations: Workstation[]; message: string }>()
@@ -18,9 +18,10 @@ const emit = defineEmits<{ zoom: [delta: number]; overview: [] }>()
     ><button :title="tr('重置视角')" @click="emit('overview')"><Scan /></button>
   </div>
   <div v-else class="cross"></div>
-  <div v-if="fp && near >= 0" class="prompt glass">
-    <kbd>E</kbd> {{ tr(near >= STAFF_COUNT ? '进入' : '查看') }}{{ tr(stations[near].name) }}
-    {{ tr(near < STAFF_COUNT ? ' · ' + stations[near].role : '') }}
+  <div v-if="fp && near >= 0 && stations[near]" class="prompt glass">
+    <kbd>E</kbd> {{ tr(near >= stations.length - places.length ? '进入' : '查看')
+    }}{{ tr(stations[near].name) }}
+    {{ tr(near < stations.length - places.length ? ' · ' + stations[near].role : '') }}
   </div>
   <div v-if="message" class="toast glass" role="status"><Info />{{ tr(message) }}</div>
   <div class="hint" v-if="!fp">

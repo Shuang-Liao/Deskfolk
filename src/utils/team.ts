@@ -31,7 +31,7 @@ export function getStations(team: Person[], demo: DemoTask, screens?: Screen[]):
   const staff = team.map((person, index) => ({
     name: person.name,
     role: screens ? roster[index][1] : person.role,
-    status: screens ? screens[index].status : demoStatus(index, demo.phase, demo.meeting),
+    status: screens ? screens[index].status : demoStatus(index, demo),
   }))
   return [...staff, ...places.map((name) => ({ name, role: name, status: '' }))]
 }

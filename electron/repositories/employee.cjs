@@ -44,8 +44,12 @@ function employeeRepository(db) {
     const employees = list.all()
     if (!employees.length) return null
     if (employees.length !== count) throw Error('工位数据不完整')
+    return { ...loadDesktop(), employees }
+  }
+  // Desktop staff come from staff_profiles, independently of the old demo desks.
+  function loadDesktop() {
     return {
-      employees,
+      employees: [],
       progress: JSON.parse(progress.get()?.data ?? 'null'),
       preferences: Object.fromEntries(preferences.all().map(({ key, value }) => [key, !!value])),
     }
@@ -75,6 +79,6 @@ function employeeRepository(db) {
       .run(person.name.trim(), person.role.trim(), person.style, id)
     if (result.changes !== 1) throw Error('员工不存在')
   }
-  return { load, initialize, updateEmployee, setPreference, saveTown }
+  return { load, loadDesktop, initialize, updateEmployee, setPreference, saveTown }
 }
 module.exports = { employeeRepository }

@@ -22,7 +22,7 @@ import { current } from '../../composables/themes'
 import { drawHero } from '../../scene/characters'
 import { town, events } from '../../composables/town'
 import type { Panel, Workstation } from '../../types/studio'
-import { STAFF_COUNT } from '../../constants/studio'
+import { places } from '../../constants/studio'
 const props = defineProps<{ blocked: boolean; stations: Workstation[]; remaining: string }>()
 const emit = defineEmits<{
   home: []
@@ -100,7 +100,7 @@ const portrait = computed(() => {
 })
 const desk = computed(() =>
   props.stations
-    .slice(0, STAFF_COUNT)
+    .slice(0, -places.length)
     .findIndex((s) => ['工作中', '模拟协作', '待复核'].includes(s.status)),
 )
 let path: Point[] = [],
@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
                 ? '「' +
                   town.project.title +
                   '」 ' +
-                  tr(town.project.stage === 3 ? '等你验收。' : '正在协作中。')
+                  tr(town.project.stage === town.project.team.length ? '等你验收。' : '正在协作中。')
                 : events[town.event]
                   ? tr('镇上有一份模拟委托，') + ' ' + tr(events[town.event].text)
                   : tr('想试试团队分工吗？可以在动态里写下模拟需求。')

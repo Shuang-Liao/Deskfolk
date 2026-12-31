@@ -19,6 +19,7 @@ export function useScene(
   notify: Notify,
   leave: () => void,
 ) {
+  const desktop = !!window.studio?.workspace
   const { preferences, savePreference } = usePreferences(notify)
   const { live, screens, task } = useLive()
   const canvas = ref<HTMLCanvasElement>()
@@ -43,7 +44,11 @@ export function useScene(
     live.value ? task.value?.title || '新建任务或查看会话' : data.demo.title,
   )
   const current = computed(() =>
-    live.value ? (task.value?.slot ?? OFFICE) : data.demo.stage.owner,
+    live.value
+      ? desktop
+        ? data.team.length
+        : (task.value?.slot ?? OFFICE)
+      : data.demo.stage.owner,
   )
   let world: ReturnType<typeof createWorld> | undefined
   let syncTimer = 0
@@ -66,9 +71,14 @@ export function useScene(
     world?.update(
       data.team,
       data.stations.slice(0, data.team.length).map((s) => s.status),
-      title.value,
+      data.stations.map((station) => {
+        if (station.aiBusy) return 'AI 对话'
+        if (station.status === '模拟协作') return town.project?.title || '模拟协作'
+        return title.value
+      }),
       data.demo.meeting,
-      live.value ? screens.value : undefined,
+      live.value && !desktop ? screens.value : undefined,
+      data.demo.attendees,
     )
   }
 
@@ -112,6 +122,7 @@ export function useScene(
         (index) => (near.value = index),
         open,
         leave,
+        desktop,
       )
       world.decorate(town.owned)
       software.value = world.software

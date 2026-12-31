@@ -1,3 +1,4 @@
+import { openTown } from './desktop-town.mjs'
 import { _electron as electron } from 'playwright-core'
 import {
   mkdtempSync,
@@ -12,13 +13,7 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 const user = mkdtempSync(join(tmpdir(), 'deskfolk-theme-'))
 const app = await electron.launch({
-  args: [
-    '--user-data-dir=' + user,
-    '.',
-    '--deskfolk-dev',
-    '--deskfolk-demo',
-    '--deskfolk-test-hidden',
-  ],
+  args: ['--user-data-dir=' + user, '.', '--deskfolk-dev', '--deskfolk-test-hidden'],
   timeout: 60000,
 })
 try {
@@ -33,13 +28,29 @@ try {
   }
   const esc = () => page.keyboard.press('Escape')
   const state = () => page.evaluate(async () => (await window.studio.storage.load()).progress)
-  await page.locator('.pin').first().waitFor()
+  await openTown(page, 0)
+  const picker = page.locator('.theme-choice select')
+  assert.equal(await picker.count(), 1)
+  for (const key of ['town:harbor', 'studio', 'town']) {
+    await picker.selectOption(key)
+    await page.waitForFunction((key) => {
+      const office = document.querySelector('main')
+      return (
+        office.dataset.desktop === (key === 'studio' ? 'studio' : 'town') &&
+        document.documentElement.dataset.theme === (key === 'town:harbor' ? 'harbor' : 'prairie')
+      )
+    }, key)
+    assert.equal(await page.locator('.pin:not(.place)').count(), 0)
+    await page.locator('.ws-welcome').waitFor()
+    assert.equal(await page.locator('.mission, .summary, .palette').count(), 0)
+    await snap('empty-' + key.replace(':', '-'))
+  }
   await page.getByTitle('工作室设置').click()
   await snap('appearance-zh')
   await hit('English')
   await page.getByText('Themes and character').waitFor()
   await hit('Create sample')
-  await page.locator('.skins [aria-pressed=true]').filter({ hasText: 'Maple Walk' }).waitFor()
+  await page.locator('.theme-choice b').filter({ hasText: 'Maple Walk' }).waitFor()
   await snap('appearance')
   const folder = join(user, 'themes')
   const id = readdirSync(folder)[0]
@@ -62,7 +73,7 @@ try {
   mkdirSync(join(folder, 'invalid'))
   writeFileSync(join(folder, 'invalid', 'theme.json'), '{}')
   await hit('Refresh')
-  await page.locator('.skins [aria-pressed=true]').filter({ hasText: 'Fern Hill' }).waitFor()
+  await page.locator('.theme-choice b').filter({ hasText: 'Fern Hill' }).waitFor()
   await page.getByRole('alert').filter({ hasText: 'invalid' }).waitFor()
   await esc()
   await snap('office-en')
@@ -73,8 +84,8 @@ try {
   await page.getByTitle('Settings', { exact: true }).click()
   // Wait for both the selected theme and a repainted canvas on software renderers.
   async function checkTheme(name, expected) {
-    await hit(name)
-    await page.locator('.skins [aria-pressed=true]').filter({ hasText: name }).waitFor()
+    await picker.selectOption({ label: name })
+    await page.locator('.theme-choice b').filter({ hasText: name }).waitFor()
     await page.waitForFunction(
       (expected) => {
         const canvas = document.querySelector('.village canvas')
@@ -89,8 +100,11 @@ try {
       { polling: 200 },
     )
   }
+  const street = () => page.locator('.village').evaluate((el) => el.style.backgroundImage)
+  const originalStreet = await street()
   await checkTheme('Moon Harbor', false)
   await checkTheme('Fern Hill', true)
+  assert.equal(await street(), originalStreet)
   await esc()
   await snap('street-en')
   await hit('Explore · Go fishing →')
@@ -103,13 +117,13 @@ try {
   await page.reload()
   await page.locator('.pin').first().waitFor()
   await page.getByTitle('Settings', { exact: true }).click()
-  await page.locator('.skins [aria-pressed=true]').filter({ hasText: 'Fern Hill' }).waitFor()
+  await page.locator('.theme-choice b').filter({ hasText: 'Fern Hill' }).waitFor()
   assert.equal((await state()).locale, 'en')
   writeFileSync(join(profile, 'player.png'), 'not a PNG')
   await hit('Refresh')
-  await page.locator('.skins [aria-pressed=true]').filter({ hasText: 'Pine Valley' }).waitFor()
+  await page.locator('.theme-choice b').filter({ hasText: 'Pine Valley' }).waitFor()
   await hit('简体中文')
-  await hit('月灯港')
+  await picker.selectOption('town:harbor')
   await esc()
   await hit('溪桥街')
   await snap('character')

@@ -1,5 +1,10 @@
+<script lang="ts">
+// Drafts are local to this window and never shared between employee/project pairs.
+const drafts = new Map<string, string>()
+</script>
 <script setup lang="ts">
 import { computed, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useCodexModels } from './codexModels'
 import EffortSelect from './EffortSelect.vue'
 import MessageBody from './MessageBody.vue'
 import {
@@ -7,6 +12,8 @@ import {
   Send,
   Square,
   FolderOpen,
+  History,
+  ArrowRightLeft,
   Trash2,
   Pencil,
   RotateCcw,
@@ -15,6 +22,7 @@ import {
 } from 'lucide-vue-next'
 import {
   data,
+  projectName,
   call,
   refresh,
   error,
@@ -24,16 +32,16 @@ import {
   type Message,
   type Thread,
 } from './state'
-const emit = defineEmits<{ connect: [] }>()
+const emit = defineEmits<{ configure: []; connect: []; projects: [] }>()
 const props = defineProps<{ employee: Employee }>()
 const threads = computed(() => data.threads.filter((t) => t.employee === props.employee.id))
-const groups = computed(() =>
-  [...new Set([null, ...threads.value.map((t) => t.project)])].map((project) => ({
-    project,
-    name: threads.value.find((t) => t.project === project)?.directory || '普通对话',
-    threads: threads.value.filter((t) => t.project === project),
-  })),
-)
+const override = ref<number | null | 'global'>('global')
+const project = computed(() => (override.value === 'global' ? data.activeProject : override.value))
+const projectInfo = computed(() => data.projects.find((p) => p.id === project.value))
+const globalProject = computed(() => data.projects.find((p) => p.id === data.activeProject))
+const historyOpen = ref(false)
+const archived = computed(() => project.value !== null && !projectInfo.value)
+const projectLabel = (path?: string | null) => (path ? projectName(path) : '普通对话')
 const current = ref<Thread>(),
   messages = ref<Message[]>([]),
   runs = ref<ToolRun[]>([])
@@ -73,26 +81,26 @@ async function older() {
     paging.value = false
   }
 }
-const input = ref(''),
-  stream = ref(''),
+const stream = ref(''),
   event = ref(''),
   list = ref<HTMLDivElement>()
-const connection = ref(props.employee.connection),
-  model = ref(props.employee.model)
-const enabled = computed(() => data.connections.filter((c) => c.enabled))
-const source = computed(() => enabled.value.find((c) => c.id === connection.value))
-const models = computed(() => source.value?.models || [])
-const intensity = ref('')
+const key = computed(() =>
+  [props.employee.id, project.value ?? 'plain', current.value?.id ?? 'new'].join('/'),
+)
+const draft = ref('')
+const input = computed({
+  get: () => draft.value,
+  set: (value: string) => {
+    draft.value = value
+    if (value) drafts.set(key.value, value)
+    else drafts.delete(key.value)
+  },
+})
+const source = computed(() =>
+  data.connections.find((c) => c.enabled && c.id === props.employee.connection),
+)
+useCodexModels(source)
 const savingEffort = ref(false)
-function resetEffort() {
-  const p = props.employee
-  const own = p.connection === connection.value && p.model === model.value
-  intensity.value = (own && p.effort) || source.value?.preferences[model.value]?.effort || ''
-}
-function switchConnection() {
-  model.value = models.value[0] || ''
-  resetEffort()
-}
 async function changeEffort(value?: string) {
   const thread = current.value
   if (!thread || active.value || savingEffort.value) return
@@ -106,18 +114,27 @@ async function changeEffort(value?: string) {
     savingEffort.value = false
   }
 }
-const canSend = computed(
-  () => !!modelInfo.value?.enabled && modelInfo.value.models.includes(current.value?.model || ''),
-)
-const creating = ref(false),
-  project = ref<number | null>(null),
-  ticket = ref(''),
-  directory = ref(''),
-  context = ref(''),
-  waiting = ref(false)
+const waiting = ref(false)
 const active = computed(() => !!current.value && data.busy.includes(current.value.id))
+const modelInfo = computed(() =>
+  current.value ? data.connections.find((c) => c.id === current.value?.connection) : source.value,
+)
+const model = computed(() => current.value?.model ?? props.employee.model)
+const canSend = computed(
+  () =>
+    !archived.value && !!modelInfo.value?.enabled && modelInfo.value.models.includes(model.value),
+)
+const title = ref('')
+const transferTo = ref<number | null>(null)
+const context = ref('')
 const selected = ref<number[]>([])
-const modelInfo = computed(() => data.connections.find((c) => c.id === current.value?.connection))
+function resetOptions() {
+  title.value = ''
+  transferTo.value = null
+  context.value = ''
+  selected.value = []
+  historyOpen.value = false
+}
 const scroll = () =>
   nextTick(() => {
     if (list.value) list.value.scrollTop = list.value.scrollHeight
@@ -132,7 +149,8 @@ async function open(id: number) {
       { id },
     )
     if (turn !== serial) return
-    if (current.value?.id !== id) input.value = ''
+    if (r.thread.employee !== props.employee.id || r.thread.project !== project.value) return
+    const changed = current.value?.id !== id
     current.value = r.thread
     messages.value = r.messages
     runs.value = r.runs
@@ -140,7 +158,7 @@ async function open(id: number) {
     stream.value = r.answer
     event.value = r.progress
     replyId.value = r.messages.find((m) => m.state === 'running')?.id || 0
-    creating.value = false
+    if (changed) draft.value = drafts.get(key.value) || ''
     await refresh()
     scroll()
   } catch (e) {
@@ -151,29 +169,39 @@ async function open(id: number) {
 }
 function compose() {
   serial++
+  resetOptions()
+  current.value = undefined
   loading.value = false
-  creating.value = true
-  context.value = ''
-  selected.value = []
-  connection.value = enabled.value.some((c) => c.id === props.employee.connection)
-    ? props.employee.connection
-    : null
-  model.value = connection.value ? props.employee.model : ''
-  resetEffort()
-  project.value = null
-  directory.value = ''
-  ticket.value = ''
+  messages.value = []
+  runs.value = []
+  more.value = false
+  event.value = stream.value = ''
+  draft.value = drafts.get(key.value) || ''
 }
-async function choose() {
-  try {
-    const item = await call<{ key: string; directory: string } | null>('choose')
-    if (!item) return
-    ticket.value = item.key
-    directory.value = item.directory
-    project.value = null
-  } catch (e) {
-    error(e)
-  }
+function resume() {
+  compose()
+  const existing = threads.value.find(
+    (t) =>
+      t.project === project.value &&
+      (!props.employee.connection ||
+        (t.connection === props.employee.connection && t.model === props.employee.model)),
+  )
+  if (existing) return open(existing.id)
+}
+function restoreGlobal() {
+  override.value = 'global'
+  resume()
+}
+function switchProject(e: Event) {
+  const value = (e.target as HTMLSelectElement).value
+  override.value = value === 'global' ? 'global' : value === 'plain' ? null : Number(value)
+  resume()
+}
+function viewThread(t: Thread) {
+  if (t.project !== project.value)
+    override.value = t.project === data.activeProject ? 'global' : t.project
+  compose()
+  open(t.id)
 }
 function transfer() {
   context.value = messages.value
@@ -191,19 +219,25 @@ async function summary() {
     waiting.value = false
   }
 }
-async function create() {
+async function create(destination = project.value, background = '') {
+  const id = await call<number>('createThread', {
+    employee: props.employee.id,
+    project: destination,
+    connection: props.employee.connection,
+    model: props.employee.model,
+    context: background,
+  })
+  if (destination !== project.value)
+    override.value = destination === data.activeProject ? 'global' : destination
+  resetOptions()
+  await open(id)
+  return id
+}
+async function importContext() {
+  if (!transferTo.value || !context.value.trim() || waiting.value) return
   waiting.value = true
   try {
-    const id = await call<number>('createThread', {
-      employee: props.employee.id,
-      project: project.value,
-      ticket: ticket.value,
-      connection: connection.value,
-      model: model.value,
-      effort: intensity.value,
-      context: directory.value ? context.value : '',
-    })
-    await open(id)
+    await create(transferTo.value, context.value)
   } catch (e) {
     error(e)
   } finally {
@@ -214,24 +248,12 @@ async function remove() {
   if (!current.value || !confirm('删除此会话及其本地历史？')) return
   try {
     await call('remove', { type: 'thread', id: current.value.id })
-    current.value = undefined
-    messages.value = []
+    drafts.delete(key.value)
     await refresh()
-    if (threads.value.length) await open(threads.value[0].id)
-    else compose()
+    await resume()
   } catch (e) {
     error(e)
   }
-}
-const title = ref('')
-function viewThread(id: number) {
-  title.value = ''
-  open(id)
-}
-function selectProject(item?: { id: number; path: string }) {
-  project.value = item?.id ?? null
-  directory.value = item?.path || ''
-  ticket.value = ''
 }
 async function rename() {
   try {
@@ -245,15 +267,29 @@ async function rename() {
 async function send(retry?: number) {
   if (
     !canSend.value ||
-      savingEffort.value ||
+    savingEffort.value ||
     (!retry && !input.value.trim()) ||
     active.value ||
     loading.value ||
-    !current.value
+    waiting.value
   )
     return
-  const id = current.value.id,
-    text = input.value.trim()
+  const text = input.value.trim()
+  if (!current.value) {
+    const previous = key.value
+    waiting.value = true
+    try {
+      const created = await create()
+      if ((current.value as Thread | undefined)?.id !== created) return
+      drafts.delete(previous)
+    } catch (e) {
+      error(e)
+      return
+    } finally {
+      waiting.value = false
+    }
+  }
+  const id = current.value!.id
   data.busy.push(id)
   if (!retry) input.value = ''
   replyId.value = 0
@@ -265,11 +301,13 @@ async function send(retry?: number) {
     await call('send', { id, text, retry })
   } catch (e) {
     error(e)
-    if (retry && current.value?.id === id && !creating.value) await open(id)
+    if (current.value?.id === id) {
+      if (!retry && !input.value) input.value = text
+      await open(id)
+    }
   } finally {
     await refresh()
-    if (current.value?.id === id && !creating.value && messages.value.some((m) => m.id === -1))
-      await open(id)
+    if (current.value?.id === id && messages.value.some((m) => m.id === -1)) await open(id)
   }
 }
 const off = window.studio!.workspace!.subscribe((e) => {
@@ -287,128 +325,72 @@ const off = window.studio!.workspace!.subscribe((e) => {
     stream.value = e.answer
     scroll()
   }
-  if (e.finished && !creating.value) open(e.id)
+  if (e.finished) open(e.id)
 })
-onBeforeUnmount(off)
-onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
+onBeforeUnmount(() => {
+  serial++
+  off()
+})
+onMounted(resume)
 </script>
 <template>
-  <div class="ws-chat">
-    <div class="ws-history">
-      <button class="ws-primary" @click="compose"><Plus />新建会话</button>
-      <div v-for="g in groups" :key="String(g.project)">
-        <button
-          class="ws-group"
-          :disabled="!g.threads.length"
-          :title="g.name"
-          @click="open(g.threads[0].id)"
+  <section class="ws ws-chat" aria-label="员工对话">
+    <div class="ws-thread">
+      <div class="ws-line project-line">
+        <button title="项目管理" aria-label="打开项目管理" @click="emit('projects')">
+          <FolderOpen />
+        </button>
+        <select
+          class="grow"
+          aria-label="本次对话项目"
+          :title="projectInfo?.path || '普通对话'"
+          :value="override === null ? 'plain' : override"
+          :disabled="waiting || loading"
+          @change="switchProject"
         >
-          {{ g.name.split(/[\\/]/).pop() }}
+          <option value="global">跟随全局 · {{ projectLabel(globalProject?.path) }}</option>
+          <option v-if="archived" :value="project">
+            已移除 · {{ projectLabel(current?.directory) }}
+          </option>
+          <option value="plain">临时 · 普通对话</option>
+          <option v-for="p in data.projects" :key="p.id" :value="p.id" :title="p.path">
+            临时 · {{ projectName(p.path) }}
+          </option>
+        </select>
+        <button
+          :class="{ chosen: historyOpen }"
+          :aria-expanded="historyOpen"
+          :disabled="waiting || loading"
+          @click="historyOpen = !historyOpen"
+        >
+          <History />会话
         </button>
         <button
-          v-for="t in g.threads"
+          title="新建会话"
+          aria-label="新建会话"
+          :disabled="waiting || loading || archived"
+          @click="compose"
+        >
+          <Plus />
+        </button>
+      </div>
+      <small v-if="override !== 'global' && !archived" class="override"
+        >仅本次互动使用，关闭后恢复全局项目
+        <button @click="restoreGlobal" :disabled="waiting || loading">恢复全局</button></small
+      >
+      <div v-if="historyOpen" class="ws-history">
+        <small v-if="!threads.length">暂无会话记录</small>
+        <button
+          v-for="t in threads"
           :key="t.id"
-          :class="{ chosen: !creating && t.id === current?.id }"
-          @click="viewThread(t.id)"
+          :title="t.directory || '普通对话'"
+          :class="{ chosen: t.id === current?.id }"
+          @click="viewThread(t)"
         >
-          {{ data.busy.includes(t.id) ? '● ' : '' }}{{ t.title }}
+          {{ data.busy.includes(t.id) ? '● ' : '' }}{{ projectLabel(t.directory) }} · {{ t.title }}
         </button>
       </div>
-    </div>
-    <div v-if="loading && !current" class="ws-empty">正在加载会话…</div>
-    <div class="ws-body" v-else-if="creating">
-      <h3>新建会话</h3>
-      <div v-if="!enabled.length" class="ws-line">
-        <p>当前没有可用的 AI 接口。可在接口管理中添加、导入或启用。</p>
-        <button class="ws-primary" @click="emit('connect')">配置 AI 接口</button>
-      </div>
-      <p v-else-if="!props.employee.connection">请选择本次会话使用的接口，不会更改员工设置。</p>
-      <div v-if="enabled.length" class="ws-grid">
-        <label
-          >接口<select v-model="connection" @change="switchConnection">
-            <option :value="null" disabled>选择 AI 接口</option>
-            <option v-for="c in enabled" :value="c.id" :key="c.id">
-              {{ c.name }}
-            </option>
-          </select></label
-        >
-        <label
-          >模型<select @change="resetEffort" v-model="model" :disabled="!connection">
-            <option v-if="!connection" value="">请先选择接口</option>
-            <option v-for="m in models" :key="m">{{ m }}</option>
-          </select></label
-        >
-      </div>
-      <div class="ws-line" v-if="source && model">
-        <small>本次会话推理档位</small>
-        <EffortSelect
-          label="本次会话推理档位"
-          v-model="intensity"
-          :url="source.url"
-          :kind="source.kind"
-          :info="source.preferences[model]"
-        />
-      </div>
-      <div class="ws-wrap">
-        <button :class="{ chosen: !directory }" @click="selectProject()">普通对话</button>
-        <button
-          v-for="p in data.projects"
-          :key="p.id"
-          :class="{ chosen: project === p.id }"
-          :title="p.path"
-          @click="selectProject(p)"
-        >
-          {{ p.path.split(/[\\/]/).pop() }}
-        </button>
-        <button @click="choose"><FolderOpen />选择项目目录</button>
-      </div>
-      <template v-if="directory">
-        <p>允许员工读取该项目中的资料并发送给所选模型，写入前单独确认。</p>
-        <small>{{ directory }}</small>
-        <template v-if="current && !current.directory && messages.length && !active">
-          <div class="ws-line">
-            <strong>从「{{ current.title }}」带入上下文</strong
-            ><button :disabled="waiting" @click="summary">用原模型生成摘要</button>
-          </div>
-          <details>
-            <summary>选择消息 · {{ selected.length }}</summary>
-            <button v-if="more" :disabled="paging" @click="older">加载更早的消息</button>
-            <label
-              class="ws-choice"
-              v-for="m in messages.filter((m) => m.state === 'done')"
-              :key="m.id"
-              ><input type="checkbox" v-model="selected" :value="m.id" @change="transfer" />{{
-                m.content.slice(0, 160)
-              }}</label
-            >
-          </details>
-        </template>
-        <label
-          >带入内容预览 · 可编辑<textarea
-            v-model="context"
-            rows="5"
-            placeholder="留空则不带入历史"
-          ></textarea>
-        </label>
-      </template>
-      <p v-else>普通对话不会读取本机项目。若需带入当前对话的消息，请先选择项目目录。</p>
-      <div class="ws-foot">
-        <button v-if="current" @click="creating = false">取消</button
-        ><button
-          class="ws-primary"
-          :disabled="waiting || !connection || !models.includes(model)"
-          @click="create"
-        >
-          {{ waiting ? '处理中…' : '创建会话' }}
-        </button>
-      </div>
-    </div>
-    <div class="ws-thread" v-else-if="current">
-      <div class="ws-line">
-        <div class="grow">
-          <strong>{{ modelInfo?.name || current.connection_name }} · {{ current.model }}</strong>
-          <p>{{ current.directory || '普通对话' }}</p>
-        </div>
+      <div v-if="historyOpen && current" class="ws-line settings">
         <EffortSelect
           v-if="modelInfo && canSend"
           label="会话推理档位"
@@ -419,11 +401,46 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
           :disabled="active || savingEffort"
           @update:model-value="changeEffort"
         />
-        <button title="重命名" @click="title = current.title"><Pencil /></button
-        ><button class="danger" title="删除会话" :disabled="active" @click="remove">
+        <button title="重命名" @click="title = current.title"><Pencil /></button>
+        <button class="danger" title="删除会话" :disabled="active" @click="remove">
           <Trash2 />
         </button>
       </div>
+      <details
+        v-if="
+          historyOpen &&
+          current &&
+          !current.project &&
+          !active &&
+          messages.length &&
+          data.projects.length &&
+          source
+        "
+        class="carry"
+      >
+        <summary>带入新项目会话</summary>
+        <select v-model="transferTo" aria-label="带入目标项目">
+          <option :value="null">选择目标项目</option>
+          <option v-for="p in data.projects" :key="p.id" :value="p.id">
+            {{ projectName(p.path) }}
+          </option>
+        </select>
+        <button :disabled="waiting" @click="summary">用原模型生成摘要</button>
+        <button v-if="more" :disabled="paging" @click="older">加载更早的消息</button>
+        <label
+          class="ws-choice"
+          v-for="m in messages.filter((m) => m.state === 'done')"
+          :key="m.id"
+        >
+          <input type="checkbox" v-model="selected" :value="m.id" @change="transfer" />{{
+            m.content.slice(0, 160)
+          }}
+        </label>
+        <textarea v-model="context" placeholder="带入内容预览 · 可编辑"></textarea>
+        <button :disabled="waiting || !transferTo || !context.trim()" @click="importContext">
+          <ArrowRightLeft />确认带入
+        </button>
+      </details>
       <div class="ws-line" v-if="title">
         <input v-model="title" @keyup.enter="rename" /><button @click="rename">确认</button
         ><button @click="title = ''">取消</button>
@@ -432,11 +449,11 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
         <button v-if="more" class="ws-older" :disabled="paging" @click="older">
           {{ paging ? '正在加载…' : '加载更早的消息' }}
         </button>
-        <p v-if="current.summarized_through" class="ws-context">
+        <p v-if="current?.summarized_through" class="ws-context">
           较早的对话已生成上下文摘要，原文仍可查看。
         </p>
-        <div class="ws-empty" v-if="!messages.length && !active">
-          向{{ employee.name }}交代第一项任务
+        <div class="ws-empty" v-if="!messages.length && !active && canSend">
+          {{ loading ? '正在加载会话…' : '直接向' + employee.name + '提问' }}
         </div>
         <template v-for="(m, i) in messages" :key="m.id">
           <template v-if="m.state !== 'running'">
@@ -483,33 +500,42 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
           </div>
         </template>
       </div>
-      <p v-if="!canSend" class="danger">
-        {{
-          !current.connection
-            ? '原接口已移除或变更'
-            : !modelInfo?.enabled
-              ? '该接口已停用'
-              : '原模型已移除'
-        }}，历史记录仍可查看。请新建会话或恢复原配置。
-      </p>
-      <div class="ws-line">
+      <div v-if="!canSend && !loading" class="ws-line setup">
+        <small v-if="archived">项目已移除。重新导入原目录后可继续。</small>
+        <small v-else-if="current">原接口或模型不可用，记录只读。请新建会话。</small>
+        <small v-else>先为{{ employee.name }}配置接口和模型，草稿会保留。</small>
+        <button
+          v-if="!archived && !current"
+          class="ws-primary"
+          @click="data.connections.some((c) => c.enabled) ? emit('configure') : emit('connect')"
+        >
+          {{ data.connections.some((c) => c.enabled) ? '配置 AI' : '添加接口' }}
+        </button>
+      </div>
+      <small v-else-if="canSend" class="desk-model"
+        >{{ modelInfo?.name }} ·
+        {{ model === 'default' && modelInfo?.kind === 'codex' ? '跟随本机默认模型' : model }}</small
+      >
+      <div class="ws-line composer">
         <textarea
           v-model="input"
-          rows="3"
-          placeholder="输入消息，Ctrl + Enter 发送"
+          rows="2"
+          aria-label="消息"
+          :disabled="loading || waiting || archived"
+          :placeholder="'问问' + employee.name + '…  Ctrl + Enter 发送'"
           @keydown.ctrl.enter.prevent="send()"
         ></textarea>
-        <button v-if="active" @click="call('stop', { id: current.id }).catch(error)">
+        <button v-if="active && current" @click="call('stop', { id: current.id }).catch(error)">
           <Square />停止</button
         ><button
           v-else
           class="ws-primary"
-          :disabled="loading || savingEffort || !input.trim() || !canSend"
+          :disabled="loading || waiting || savingEffort || !input.trim() || !canSend"
           @click="send()"
         >
           <Send />发送
         </button>
       </div>
     </div>
-  </div>
+  </section>
 </template>

@@ -209,7 +209,7 @@ function reset() {
   border-radius: 10px;
   cursor: pointer;
   overflow-wrap: anywhere;
-  color: #f2faff;
+  color: var(--ink);
   font-weight: 600;
   font-size: 14px;
 }
@@ -220,8 +220,8 @@ function reset() {
   background: #ffffff0a;
 }
 .option:has(:checked) {
-  border-color: #65e9d090;
-  background: #44e6c40b;
+  border-color: var(--aqua);
+  background: var(--highlight);
 }
 .option input {
   margin-top: 3px !important;
@@ -239,7 +239,7 @@ function reset() {
   padding: 3px 6px;
   border-radius: 6px;
   color: var(--aqua);
-  background: #61e3c71c;
+  background: var(--highlight);
   font-style: normal;
   margin-left: 5px;
 }

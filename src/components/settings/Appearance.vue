@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Check, FolderOpen, Languages, Palette, Plus, RefreshCw } from 'lucide-vue-next'
+import { FolderOpen, Languages, Palette, Plus, RefreshCw } from 'lucide-vue-next'
 import { town, saveError } from '../../composables/town'
 import {
-  chooseTheme,
   current,
-  installed,
   loading,
   problems,
   themeName,
@@ -33,31 +31,16 @@ const sprite = computed(
         <button :aria-pressed="town.locale === 'en'" @click="town.locale = 'en'">English</button>
       </div>
     </div>
-    <div class="preview" :style="{ backgroundImage: 'url(' + current.street + ')' }">
+    <div
+      v-if="!desktop || town.desktopTheme === 'town'"
+      class="preview"
+      :style="{ backgroundImage: 'url(' + current.street + ')' }"
+    >
       <div class="heroSprite" :style="{ backgroundImage: 'url(' + sprite + ')' }"></div>
       <strong>{{ themeName(current) }}</strong>
     </div>
     <b><Palette />{{ tr('画风与角色') }}</b>
-    <div class="skins">
-      <button
-        v-for="theme in installed"
-        :key="theme.id"
-        :aria-pressed="current.id === theme.id"
-        :disabled="loading"
-        :title="theme.id"
-        @click="chooseTheme(theme.id)"
-      >
-        <i
-          :style="{
-            background: theme.colors.accent,
-            borderColor: theme.colors.trim,
-            boxShadow: 'inset 0 -5px ' + theme.colors.board,
-          }"
-        />
-        <span>{{ themeName(theme) }}</span>
-        <Check v-if="current.id === theme.id" />
-      </button>
-    </div>
+    <p>{{ tr('在顶部「主题」菜单切换画风，员工和进度保持不变。') }}</p>
     <template v-if="desktop">
       <div class="utilities">
         <button :disabled="loading" @click="refreshThemes(true)">
@@ -67,7 +50,8 @@ const sprite = computed(
         <button :disabled="loading" @click="refreshThemes()"><RefreshCw />{{ tr('刷新') }}</button>
       </div>
       <p>
-        {{ tr('创建示例会复制六张底图、采集物、角色图和配色文件。') }} {{ tr('替换 PNG 后刷新即可生效。') }}
+        {{ tr('创建示例会复制六张底图、采集物、角色图和配色文件。') }}
+        {{ tr('替换 PNG 后刷新即可生效。') }}
       </p>
     </template>
     <p v-else>{{ tr('浏览器版从项目 themes 目录加载。') }}</p>

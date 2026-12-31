@@ -7,7 +7,9 @@ import {
   useTownStorage,
   town,
   record,
-  events,
+  rollEvent,
+  member,
+  indexOfMember,
   advanceProject,
   observeTurn,
 } from '../composables/town'
@@ -29,7 +31,11 @@ import { usePanel } from '../composables/usePanel'
 import { useStudioMode } from '../composables/useStudioMode'
 import { useDemoTask } from '../composables/useDemoTask'
 import { useToast } from '../composables/useToast'
-import { MEETING_ROOM } from '../constants/studio'
+import Workspace from '../workspace/Workspace.vue'
+import Chat from '../workspace/Chat.vue'
+import { Settings2 } from 'lucide-vue-next'
+import { data } from '../workspace/state'
+import type { Panel } from '../types/studio'
 import { useLive } from '../composables/useLive'
 import type { Person } from '../types/person'
 import { getStations } from '../utils/team'
@@ -38,9 +44,13 @@ const { live, screens, task } = useLive()
 
 const scene = useTemplateRef<InstanceType<typeof StudioScene>>('scene')
 const { message, toast } = useToast()
-useTownStorage()
+const desktop = !!window.studio?.workspace
+const workspace = useTemplateRef<InstanceType<typeof Workspace>>('workspace')
+const workspaceOpen = ref(false)
+const retry = useTownStorage()
 void refreshThemes()
 const { team, saving, saveMember } = useTeam()
+const sceneKey = computed(() => (desktop ? team.value.length : 'preview'))
 const village = useTemplateRef<InstanceType<typeof Village>>('village')
 const outside = ref(false)
 const shopTab = ref(0)
@@ -54,7 +64,7 @@ function setFocus(minutes: number) {
   town.focusUntil = minutes ? now.value + minutes * 60000 : 0
 }
 function street() {
-  if (panel.value || outside.value) return
+  if (blocked.value || outside.value) return
   outside.value = true
   scene.value?.pause(true)
 }
@@ -63,13 +73,46 @@ function home(first?: boolean) {
   scene.value?.pause(false)
   if (first !== undefined) scene.value?.mode(first)
 }
+function returnToOffice() {
+  show()
+  home(false)
+}
 function openShop() {
   shopTab.value = 2
   show('town')
 }
-const { visiting, panel, selected, show, open } = usePanel((visible) =>
-  scene.value?.pause(visible || outside.value),
+const {
+  visiting,
+  panel,
+  selected,
+  show: display,
+  open: interact,
+} = usePanel(
+  () => team.value.length,
+  (visible) => scene.value?.pause(visible || outside.value || workspaceOpen.value),
 )
+const blocked = computed(() => !!panel.value || workspaceOpen.value)
+watch([blocked, outside, scene], () => scene.value?.pause(blocked.value || outside.value), {
+  flush: 'post',
+})
+function show(target?: Panel) {
+  if (workspaceOpen.value) workspace.value?.close()
+  display(target)
+}
+const employee = computed(() =>
+  panel.value === 'person' && desktop
+    ? data.staff.find((p) => p.id === team.value[selected.value]?.id)
+    : undefined,
+)
+function onWorkspace(active: boolean) {
+  workspaceOpen.value = active
+  if (active && panel.value) display()
+}
+function manage(tab: 'employee' | 'projects' | 'connections', id?: number) {
+  const fromPerson = tab === 'employee' && !!id && panel.value === 'person'
+  display()
+  workspace.value?.show(tab, id, fromPerson)
+}
 watch(panel, (p) => {
   if (!p) shopTab.value = 0
 })
@@ -86,10 +129,23 @@ const { changeMode } = useStudioMode(
   toast,
 )
 const stations = computed(() => {
-  const all = getStations(team.value, demo, live.value ? screens.value : undefined)
+  const all = getStations(team.value, demo, live.value && !desktop ? screens.value : undefined)
+  if (desktop) {
+    const busy = new Set(
+      data.threads.filter((t) => data.busy.includes(t.id)).map((t) => t.employee),
+    )
+    data.staff.forEach((person, i) => {
+      if (busy.has(person.id)) {
+        all[i].status = '工作中'
+        all[i].aiBusy = true
+      }
+    })
+  }
   const p = town.project
-  if (!live.value && p && p.stage < 3 && all[p.team[p.stage]].status === '待命')
-    all[p.team[p.stage]].status = '模拟协作'
+  if (p && p.stage < p.team.length) {
+    const i = indexOfMember(team.value, p.team[p.stage])
+    if (all[i]?.status === '待命') all[i].status = '模拟协作'
+  }
   return all
 })
 
@@ -114,17 +170,13 @@ onMounted(() => {
   timer = window.setInterval(() => {
     if (document.hidden) return
     ticks++
-    if (town.project && town.project.stage < 3) {
-      advanceProject(team.value.map((p) => p.name))
-      if (!panel.value) toast('模拟协作 · ' + town.log[0])
+    if (town.project && town.project.stage < town.project.team.length) {
+      advanceProject(team.value)
+      if (!blocked.value) toast('模拟协作 · ' + town.log[0])
     }
-    if (ticks % 10 === 4 && town.event < 0 && !town.project) {
-      town.event = Math.floor(Math.random() * events.length)
-      const e = events[town.event]
-      record('模拟事件 · ' + team.value[e.who].name + '提出了「' + e.title + '」')
-      if (!panel.value) toast(town.log[0] + ' · 查看小镇')
-    }
-    if (ticks % 5 === 2 && !panel.value && !demo.meeting && !outside.value && !scene.value?.fp) {
+    if (ticks % 10 === 4 && rollEvent(team.value) && !blocked.value)
+      toast(town.log[0] + ' · 查看小镇')
+    if (ticks % 5 === 2 && !blocked.value && !demo.meeting && !outside.value && !scene.value?.fp) {
       const candidates = team.value
         .map((_, i) => i)
         .filter((i) => !['工作中', '会议中', '模拟协作'].includes(stations.value[i].status))
@@ -153,7 +205,8 @@ onBeforeUnmount(() => {
 const progress = computed(() => {
   const i = selected.value
   const status = stations.value[i].status
-  if (live.value) {
+  if (stations.value[i].aiBusy) return tr('正在工作中，点「会话」可查看进行中的任务。')
+  if (live.value && !desktop) {
     const screen = screens.value[i]
     const detail = screen.output ? screen.output.slice(-100) : screen.title || tr(screen.emptyHint)
     return [tr(status), detail].filter(Boolean).join(' · ')
@@ -175,7 +228,8 @@ async function save(draft: Person) {
 
 function go(index: number) {
   if (outside.value) home()
-  const target = stations.value[index].status === '会议中' ? MEETING_ROOM : index
+  if (!stations.value[index]) return
+  const target = stations.value[index].status === '会议中' ? team.value.length + 1 : index
   show()
   scene.value?.locate(target)
   toast('已到达 · ' + stations.value[target].role + '   按 E 互动')
@@ -186,7 +240,7 @@ function changeMeeting() {
   toggleMeeting()
   if (demo.meeting) {
     scene.value?.mode(false)
-    scene.value?.focus(MEETING_ROOM)
+    scene.value?.focus(team.value.length + 1)
   } else scene.value?.overview()
 }
 
@@ -197,8 +251,29 @@ function restartDemo() {
 </script>
 
 <template>
-  <main :class="{ fp: scene?.fp }">
+  <main :class="{ fp: scene?.fp }" :data-desktop="desktop ? town.desktopTheme : undefined">
+    <Workspace
+      v-if="desktop"
+      ref="workspace"
+      :outside="outside"
+      :welcome="!outside && !panel && !scene?.fp"
+      @locate="go"
+      @active="onWorkspace"
+      @home="returnToOffice"
+      @interact="interact"
+      @retry="retry"
+    >
+      <StudioHeader
+        :fp="scene?.fp ?? false"
+        :outside="outside"
+        :remaining="remaining"
+        @village="village?.returnStreet()"
+        @show="show"
+        @notify="toast"
+      />
+    </Workspace>
     <StudioHeader
+      v-else
       :fp="scene?.fp ?? false"
       @mode="home($event)"
       :outside="outside"
@@ -209,6 +284,7 @@ function restartDemo() {
     />
     <StudioScene
       ref="scene"
+      :key="sceneKey"
       :outside="outside"
       @village="street"
       :team="team"
@@ -216,9 +292,9 @@ function restartDemo() {
       :demo="demo"
       :message="message"
       @notify="toast"
-      :panel-open="!!panel"
+      :panel-open="blocked"
       @show="show"
-      @open="open"
+      @open="interact"
       @locate="go"
       @toggle-meeting="changeMeeting"
     />
@@ -226,7 +302,7 @@ function restartDemo() {
     <Village
       ref="village"
       v-if="outside"
-      :blocked="!!panel"
+      :blocked="blocked"
       :stations="stations"
       :remaining="remaining"
       @home="home()"
@@ -237,21 +313,53 @@ function restartDemo() {
     />
     <div v-if="outside && message" class="toast glass" role="status">{{ tr(message) }}</div>
     <PanelShell v-if="panel" :panel="panel" :live="live" @close="show()">
+      <template v-if="employee" #heading>
+        <div class="desk-id">
+          <h2>{{ employee.name }} · {{ employee.role }}</h2>
+          <small
+            >工位 {{ String(selected + 1).padStart(2, '0') }}　{{
+              stations[selected].status
+            }}</small
+          >
+        </div>
+        <button class="desk-edit" title="配置员工" @click="manage('employee', employee.id)">
+          <Settings2 />配置员工
+        </button>
+      </template>
       <StaffInteraction
-        v-if="visiting"
+        v-if="visiting && team[selected]"
         :key="selected"
-        :index="selected"
+        :index="member(team, selected)"
         :name="team[selected].name"
         :progress="progress"
         @react="scene?.react(selected, $event)"
       />
+      <Chat
+        v-if="employee"
+        :key="employee.id"
+        :employee="employee"
+        @configure="manage('employee', employee.id)"
+        @projects="manage('projects')"
+        @connect="manage('connections')"
+      />
       <TownPanel :initial-tab="shopTab" v-if="panel === 'town'" :team="team" @work="show('task')" />
-      <CodexPanel v-else-if="panel === 'codex'" :team="team" @locate="go" />
+      <CodexPanel
+        v-else-if="panel === 'codex'"
+        :team="team"
+        @locate="go(desktop ? team.length : $event)"
+      />
+      <button
+        v-else-if="desktop && !team.length && ['task', 'meeting', 'staff'].includes(panel)"
+        class="primary"
+        @click="manage('employee')"
+      >
+        {{ tr('添加第一位员工') }}
+      </button>
       <StaffList
         v-else-if="panel === 'staff'"
         :team="team"
         :stations="stations"
-        @open="open"
+        @open="interact"
         @locate="go"
       />
       <StaffDetail
@@ -259,9 +367,10 @@ function restartDemo() {
         :person="team[selected]"
         :selected="selected"
         :status="stations[selected].status"
+        :ai-busy="stations[selected].aiBusy"
         :demo="demo"
         v-model:note="note"
-        @edit="show('edit')"
+        @edit="desktop ? manage('employee', team[selected].id) : show('edit')"
         @show="show"
         @locate="go"
         @supplement="supplement"
@@ -269,6 +378,7 @@ function restartDemo() {
       />
       <StaffEditor
         v-else-if="panel === 'edit'"
+        :team="team"
         :person="team[selected]"
         :index="selected"
         :saving="saving"
@@ -286,7 +396,7 @@ function restartDemo() {
         @back="back"
         @advance="advance"
       />
-      <CafePanel v-else-if="panel === 'cafe'" @locate="go" />
+      <CafePanel v-else-if="panel === 'cafe'" @locate="go(team.length + 2)" />
       <HelpPanel v-else-if="panel === 'help'" :live="live" @start="show('task')" />
       <SettingsPanel
         v-else-if="panel === 'prefs' && scene"

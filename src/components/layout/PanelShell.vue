@@ -16,10 +16,12 @@ const emit = defineEmits<{ close: [] }>()
       :aria-label="tr(panelTitles[panel])"
     >
       <div class="title">
-        <div>
-          <small>DESKFOLK　/　{{ tr(live ? '本机 Codex' : '模拟演示') }}</small>
-          <h2>{{ tr(panelTitles[panel]) }}</h2>
-        </div>
+        <slot name="heading"
+          ><div>
+            <small>DESKFOLK　/　{{ tr(live ? '本机 Codex' : '模拟演示') }}</small>
+            <h2>{{ tr(panelTitles[panel]) }}</h2>
+          </div></slot
+        >
         <button @click="emit('close')" :title="tr('关闭')"><X /></button>
       </div>
       <slot />

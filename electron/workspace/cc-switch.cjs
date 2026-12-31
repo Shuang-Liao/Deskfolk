@@ -37,7 +37,17 @@ function decode(row) {
     const p = cfg.model_providers?.[cfg.model_provider]
     token = settings.auth?.OPENAI_API_KEY || p?.experimental_bearer_token
     if (!token && !p?.base_url && row.category === 'official') {
-      return { name, kind: 'codex', url: '', models: [cfg.model || 'default'] }
+      const catalog = settings.modelCatalog?.models
+      const names = [
+        cfg.model || 'default',
+        ...(Array.isArray(catalog) ? catalog.map((m) => m?.model || m?.slug || m?.id) : []),
+      ].filter((m) => typeof m === 'string' && m.trim())
+      return {
+        name,
+        kind: 'codex',
+        url: '',
+        models: [...new Set(names.map((m) => field(m, '模型')))],
+      }
     }
     url =
       p?.base_url ||

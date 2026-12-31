@@ -7,7 +7,6 @@
     "test": "node tests/smoke.mjs",
     "dev": "vite",
     "dev:desktop": "electron . --deskfolk-dev",
-    "dev:town": "electron . --deskfolk-dev --deskfolk-demo",
     "test:workspace": "node --test tests/workspace.test.cjs tests/workspace-codex.test.cjs tests/workspace-ui.test.mjs",
     "build": "vue-tsc --noEmit && vite build",
     "start": "electron .",

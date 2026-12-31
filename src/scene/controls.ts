@@ -56,11 +56,14 @@ export function createControls({
       onNear(-1)
     }
   }
+  let viewChanged = false
   function angle(x: number, y: number) {
+    viewChanged = true
     azimuth -= x * 0.0028
     pitch = T.MathUtils.clamp(pitch - y * 0.0026, -1.23, 1.2)
   }
   function locate(i: number) {
+    viewChanged = true
     const destination = arrivalAt(i, layout)
     player.set(destination.x, 0, destination.z)
     azimuth = destination.yaw
@@ -144,6 +147,7 @@ export function createControls({
     )
   }
   function walk(dt: number, t: number) {
+    viewChanged = false
     const strafe = +keys.has('KeyD') - +keys.has('KeyA'),
       advance = +keys.has('KeyW') - +keys.has('KeyS'),
       size = Math.hypot(strafe, advance)
@@ -192,6 +196,9 @@ export function createControls({
     mode,
     locate,
     walk,
+    get moving() {
+      return viewChanged || keys.size > 0
+    },
     get first() {
       return first
     },

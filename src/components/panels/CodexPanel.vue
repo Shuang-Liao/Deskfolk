@@ -20,10 +20,17 @@ import { clockAt } from '../../utils/live'
 
 const { state, run, busy, connected, pending, task, tab, slot, text, writable, published, child } =
   useLive()
+const desktop = !!window.studio?.workspace
 const props = defineProps<{ team: Person[] }>()
 const emit = defineEmits<{ locate: [i: number] }>()
 const label = (i: number) =>
-  i === -1 ? '通用子任务' : i === OFFICE ? '主管席' : props.team[i].name + ' · ' + roster[i][1]
+  i === -1
+    ? '通用子任务'
+    : i === OFFICE
+      ? '主管席'
+      : desktop
+        ? roster[i][1]
+        : props.team[i].name + ' · ' + roster[i][1]
 const feed = ref<HTMLElement>(),
   following = ref(true)
 const disabled = computed(() => pending.value || !connected.value || !state.value.dir)
@@ -227,7 +234,7 @@ function draft() {
         <button
           :disabled="published.slot < 0"
           @click="emit('locate', published.slot)"
-          :title="tr('前往' + label(published.slot))"
+          :title="tr('前往' + label(desktop ? OFFICE : published.slot))"
         >
           {{ tr(label(published.slot)) }} <ExternalLink />
         </button>

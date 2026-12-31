@@ -7,9 +7,12 @@ export type ShowPanel = (panel?: Panel) => void
 export type Notify = (message: string) => void
 
 export interface DemoTask {
+  frontend: number
+  tester: number
+  attendees: number[]
   phase: number
   title: string
-  stage: (typeof stages)[number]
+  stage: Omit<(typeof stages)[number], 'owner'> & { owner: number }
   round: number
   meeting: boolean
   latest: string
@@ -20,4 +23,5 @@ export interface Workstation {
   name: string
   role: string
   status: string
+  aiBusy?: boolean
 }
