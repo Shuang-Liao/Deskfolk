@@ -5,6 +5,7 @@ import { arrivalAt, points, type Obstacle } from './layout'
 interface ControlOptions {
   canvas: HTMLCanvasElement
   camera: StudioCamera
+  leave: () => void
   expanded: () => boolean
   blocks: Obstacle[]
   avatar: T.Object3D
@@ -16,6 +17,7 @@ interface ControlOptions {
 export function createControls({
   canvas,
   camera,
+  leave,
   expanded,
   blocks,
   avatar,
@@ -131,7 +133,7 @@ export function createControls({
   function free(x: number, z: number) {
     return (
       Math.abs(x) < 12.67 &&
-      (Math.abs(z) < 6.31 || (expanded() && Math.abs(x)<5.5 && z>=6.3 && z<9.8)) &&
+      (Math.abs(z) < 6.31 || (expanded() && Math.abs(x) < 5.5 && z >= 6.3 && z < 9.8)) &&
       !blocks.some(
         ([l, r, b, t]) => x > l - 0.247 && x < r + 0.247 && z > b - 0.247 && z < t + 0.247,
       )
@@ -146,6 +148,19 @@ export function createControls({
     if (size) {
       const speed = ((keys.has('ShiftLeft') ? 5.3 : 3.1) * dt) / size
       if (free(player.x + vx * speed, player.z)) player.x += vx * speed
+      if (
+        Math.abs(player.x) < 1.42 &&
+        vz > 0 &&
+        player.z + vz * speed >= (expanded() ? 9.73 : 6.28)
+      ) {
+        player.set(0, 0, 5.88)
+        halo.position.set(0, 0.064, 5.88)
+        azimuth = 0
+        pitch = -0.1
+        clear()
+        leave()
+        return
+      }
       if (free(player.x, player.z + vz * speed)) player.z += vz * speed
       halo.position.set(player.x, 0.064, player.z)
     }

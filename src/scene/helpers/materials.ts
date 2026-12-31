@@ -11,9 +11,9 @@ export function material(c: Paint) {
 export const baked = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })
 export const diffuse = new T.MeshLambertMaterial({ vertexColors: true })
 
-export const ink = '#25344b',
+export const ink = '#392b40',
   white = '#fff6dc',
-  wood = '#f5b572',
-  leg = '#384358',
+  wood = '#e49852',
+  leg = '#624055',
   brass = '#e6973a',
-  mint = '#21b9a3'
+  mint = '#81ac53'

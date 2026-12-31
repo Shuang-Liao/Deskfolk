@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { UsersRound, ChevronRight, ClipboardList } from 'lucide-vue-next'
 import { issue, stages } from '../../constants/demo'
@@ -34,20 +35,22 @@ const summary = computed(() => {
     <div class="summaryIcon"><UsersRound /></div>
     <span
       ><b
-        >研发团队 ·
+        >{{ tr('研发团队 ·') }}
         {{
-          live
-            ? state.roles.filter((r) => r.ok).length + '/' + STAFF_COUNT + ' 已配置'
-            : STAFF_COUNT + ' 人'
+          tr(
+            live
+              ? state.roles.filter((r) => r.ok).length + '/' + STAFF_COUNT + ' 已配置'
+              : STAFF_COUNT + ' 人',
+          )
         }}</b
       ><small
-        ><i /> {{ meeting ? '3 会议中' : working + ' 工作中' }}
+        ><i /> {{ tr(meeting ? '3 会议中' : working + ' 工作中') }}
         <template v-if="!live && !meeting && phase"
           ><span>·</span>
-          {{ phase === 1 ? '1 待复核' : phase === 2 ? '1 已交付' : '2 已完成' }}</template
+          {{ tr(phase === 1 ? '1 待复核' : phase === 2 ? '1 已交付' : '2 已完成') }}</template
         >
         <span>·</span>
-        {{ summary }}</small
+        {{ tr(summary) }}</small
       ></span
     ><ChevronRight />
   </button>
@@ -55,20 +58,19 @@ const summary = computed(() => {
     <span class="missionIcon"><ClipboardList /></span
     ><span
       ><small
-        >{{ live ? 'Codex 任务' : '任务中心' }}
+        >{{ tr(live ? 'Codex 任务' : '任务中心') }}
         <em :class="{ completed: live && task?.status === '已完成' }">{{
-          live ? (task?.status ?? state.connection) : stages[phase].label
+          tr(live ? (task?.status ?? state.connection) : stages[phase].label)
         }}</em></small
-      ><b class="missionText">{{ live ? title : issue }}</b></span
+      ><b class="missionText">{{ live ? title : tr(issue) }}</b></span
     ><ChevronRight />
   </button>
   <button v-if="live && task && !fp" class="realCaption glass" @click="emit('show', 'task')">
     <small
-      >{{ task.slot === OFFICE ? '主管席' : stations[task.slot].name }} · {{ task.status }}　{{
-        screens[task.slot].kind
-      }}
-      {{ screens[task.slot].time }}</small
+      >{{ tr(task.slot === OFFICE ? '主管席' : stations[task.slot].name) }} ·
+      {{ tr(task.status) }}　{{ tr(screens[task.slot].kind) }}
+      {{ tr(screens[task.slot].time) }}</small
     >
-    <span>{{ screens[task.slot].output.slice(-86) || '等待 Codex 返回记录' }}</span>
+    <span>{{ screens[task.slot].output.slice(-86) || tr('等待 Codex 返回记录') }}</span>
   </button>
 </template>

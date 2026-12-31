@@ -10,6 +10,9 @@
     "start": "electron .",
     "package": "npm run build && node package.mjs",
     "test:bridge": "node --test tests/bridge.test.cjs",
+    "test:themes": "node tests/themes.mjs",
+    "test:life": "node --test tests/life.test.mjs && node tests/life.mjs",
+    "test:explore": "node tests/village.mjs && node tests/wilds.mjs",
     "test:town": "node tests/town.mjs && node tests/interactions.mjs",
     "test:storage": "node --test tests/storage.test.cjs tests/storage-browser.test.mjs tests/storage-electron.test.mjs"
   },

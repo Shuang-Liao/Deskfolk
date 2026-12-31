@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import type { ShowPanel } from '../types/studio'
 
 interface KeyboardActions {
+  outside:()=>boolean
   panelOpen: () => boolean
   firstPerson: () => boolean
   locked: () => boolean
@@ -14,8 +15,10 @@ interface KeyboardActions {
 
 export function useKeyboard(actions: KeyboardActions) {
   function keys(e: KeyboardEvent) {
+    if(actions.outside()&&!actions.panelOpen())return
     if (e.key === 'Escape') {
       if (actions.panelOpen()) {
+        if(actions.outside()) e.stopImmediatePropagation()
         actions.show()
         return
       }

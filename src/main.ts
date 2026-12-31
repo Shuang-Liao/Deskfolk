@@ -1,8 +1,24 @@
-import { createApp } from 'vue'
+import { createApp, watchEffect } from 'vue'
 import App from './App.vue'
 import { openStorage } from './services/storage'
 import { storageKey } from './composables/useStorage'
 import './style.css'
+import './pixel.css'
+import './styles/world.css'
+import './styles/life.css'
+import { current } from './composables/themes'
+import { valleyBackground } from './scene/valley'
+import { town } from './composables/town'
+
+watchEffect(() => {
+  const root = document.documentElement
+  root.lang = town.locale
+  document.title = town.locale === 'en' ? 'Deskfolk · Studio' : 'Deskfolk · 工位小镇'
+  for (const [key, value] of Object.entries(current.value.colors))
+    root.style.setProperty('--theme-' + key, value)
+  root.dataset.theme = town.moonlight ? 'harbor' : 'prairie'
+  root.style.setProperty('--valley', valleyBackground(town.moonlight))
+})
 
 async function start() {
   const storage = await openStorage()

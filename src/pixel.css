@@ -1,0 +1,591 @@
+/* Timber trim, parchment and dark green painted signs. Keep text at native resolution. */
+:root {
+  --mint: #ffe299;
+  --muted: #e0cba8;
+  --border: #986047;
+  --panel: #422939;
+  --edge: #482639;
+  --wood: #994d32;
+  --cream: #ffe2a9;
+  --forest: #275146;
+  color: #fff1ca;
+}
+.stage {
+  background: var(--valley) center / 100% 100%;
+  image-rendering: pixelated;
+}
+.stage:before {
+  display: none;
+}
+.stage canvas {
+  image-rendering: pixelated;
+}
+main
+  :is(
+    button,
+    input,
+    select,
+    textarea,
+    kbd,
+    .brandIcon i,
+    .switch,
+    .glass,
+    .pin,
+    .card,
+    .employee,
+    .hero,
+    aside,
+    .number,
+    .summaryIcon,
+    .missionIcon,
+    article,
+    .tabs,
+    .bond,
+    .bond p,
+    .flow span,
+    .toast,
+    .prompt,
+    .townLink,
+    .hint
+  ) {
+  border-radius: 0 !important;
+}
+header {
+  background: repeating-linear-gradient(#86432d 0 3px, #8f482e 3px 5px, #86432d 5px 13px);
+  border-bottom: 4px solid var(--edge);
+  box-shadow:
+    inset 0 3px #ffc06b,
+    inset 0 -4px #c37842;
+}
+.brandIcon {
+  transform: none;
+  gap: 0;
+  position: relative;
+  height: 36px;
+}
+.brandIcon i {
+  display: none;
+}
+.brandIcon:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  box-shadow:
+    16px 0 #ffdb73,
+    12px 4px #ffdb73,
+    16px 4px #ffe493,
+    20px 4px #ffdb73,
+    8px 8px #ffdb73,
+    12px 8px #ffb154,
+    16px 8px #ffb154,
+    20px 8px #ffb154,
+    24px 8px #ffdb73,
+    4px 12px #ffdb73,
+    8px 12px #ffb154,
+    12px 12px #ffb154,
+    16px 12px #ffb154,
+    20px 12px #ffb154,
+    24px 12px #ffb154,
+    28px 12px #ffdb73,
+    0 16px #ffdb73,
+    4px 16px #ffb154,
+    8px 16px #ffb154,
+    12px 16px #ffb154,
+    16px 16px #ffb154,
+    20px 16px #ffb154,
+    24px 16px #ffb154,
+    28px 16px #ffb154,
+    32px 16px #ffdb73;
+}
+.brandIcon:after {
+  content: '';
+  width: 22px;
+  height: 14px;
+  position: absolute;
+  bottom: 2px;
+  background: linear-gradient(90deg, #fff0b4 32%, #51303a 32% 68%, #fff0b4 68%);
+}
+.brand b {
+  font:
+    bold 23px Consolas,
+    monospace;
+  letter-spacing: 0;
+  text-shadow: 2px 2px #4e2433;
+}
+.brand small {
+  color: #ffe3a5;
+  letter-spacing: 5px;
+}
+.tools,
+.tools svg,
+.demo,
+.time {
+  color: #ffeac4;
+}
+.switch,
+.demo,
+.tools .townLink,
+main .glass,
+.explore,
+.hint,
+.toast,
+.prompt,
+aside {
+  background: #53303a;
+  border: 3px solid var(--edge);
+  box-shadow:
+    inset 0 0 0 2px #e3a055,
+    inset 0 0 0 4px #905039,
+    0 3px 0 #391d31a1;
+  backdrop-filter: none;
+}
+.switch {
+  padding: 5px;
+}
+.switch button,
+nav button,
+.explore,
+.hint,
+.pinRole,
+.summary svg,
+.mission svg,
+nav svg {
+  color: #fff2ce;
+}
+.switch .on,
+main .mainBtn,
+main .primary,
+main .primary svg,
+main .mainBtn svg {
+  background: #426d44;
+  color: #fff6cc;
+  box-shadow:
+    inset 0 2px #98b961,
+    inset 0 -2px #234637;
+}
+main .primary svg,
+main .mainBtn svg {
+  box-shadow: none;
+  background: none;
+}
+main .mainBtn:hover,
+main .primary:hover,
+.switch button:hover {
+  background: #56854b;
+  color: #fff;
+}
+.tools .townLink {
+  color: #ffdc7e;
+  font-weight: bold;
+}
+main .summary,
+main .mission,
+main .explore,
+main .hint {
+  background: var(--cream);
+  color: var(--edge);
+  font-weight: bold;
+}
+main :is(.summary, .mission, .explore, .hint) :is(small, svg, em, span) {
+  color: #64362b;
+}
+main :is(.summaryIcon, .missionIcon) {
+  background: #efb967;
+  border: 2px solid #994832;
+}
+main .hint {
+  padding: 9px 13px;
+  bottom: 26px;
+}
+main .explore {
+  padding: 13px 16px;
+  bottom: 23px;
+}
+main .glass:hover:is(.summary, .mission),
+main .explore:hover {
+  background: #ffeebf;
+}
+main nav.glass {
+  padding: 8px;
+  background: #703d33;
+}
+kbd {
+  background: #452835;
+  border: 1px solid #c08852;
+  color: #ffe9ab;
+}
+.pin {
+  background: #512d35;
+  border: 2px solid #351c2c;
+  box-shadow:
+    inset 0 1px #b27852,
+    0 2px #311b2944;
+  color: #fff3c4;
+  padding: 3px 7px;
+}
+.pin .pinRole {
+  color: #f5d8a7;
+}
+.pin i,
+.demo i {
+  border-radius: 0;
+  background: #f8ca74;
+}
+.pin.place,
+.pin.active,
+.pin:hover,
+.pin:focus-visible {
+  background: #285546;
+  border-color: #ffdb82;
+  color: #fff2b8;
+}
+.pin.place svg,
+.pin.active .pinRole,
+.pin small {
+  color: #ffe098;
+}
+.pin:after {
+  border-top-color: #382435;
+}
+.shade {
+  background: #27172c55;
+}
+main aside {
+  background: #492b35;
+  border-width: 4px;
+  box-shadow:
+    inset 0 0 0 3px #ffc571,
+    inset 0 0 0 6px #a55334,
+    0 6px 0 #301a2a;
+}
+aside .title small,
+aside small,
+aside p,
+aside .muted,
+aside .hero p,
+aside .employee small,
+aside .bond small,
+aside .balance small {
+  color: #f0d4ae;
+}
+aside h2,
+aside h3,
+aside .balance,
+aside .bondHead {
+  color: #ffdf93;
+}
+aside
+  :is(
+    .card,
+    .hero,
+    .employee,
+    .bond,
+    .town article,
+    .tabs,
+    .livePanel .history button,
+    .feed,
+    .row.bar
+  ) {
+  background: #613a38;
+  border: 2px solid #321f2b;
+  box-shadow: inset 0 2px #9c5a41;
+}
+aside
+  :is(
+    input:not([type='checkbox']),
+    textarea,
+    select,
+    .outline,
+    .town select,
+    .check,
+    .tabs button.chosen,
+    .choices button,
+    .flow .chosen,
+    .history button
+  ) {
+  color: #fff3c9;
+  background: #2e4d42;
+  border: 2px solid #2c202a;
+}
+main aside .bond p {
+  border: 2px solid #2c202a;
+  background: #ffe2a9;
+  color: #482639;
+}
+main aside .bond p b {
+  color: #31643c;
+}
+aside .choices button.picked,
+aside .choices button:hover,
+aside .outline:hover,
+aside .employee:hover,
+aside .hero button:hover {
+  background: #497850;
+}
+aside .bond .filled {
+  background: #ffc159;
+}
+aside :is(input, textarea)::placeholder {
+  color: #c5d3b5;
+}
+aside button:focus-visible,
+main button:focus-visible {
+  outline: 2px solid #ffd972;
+  outline-offset: 1px;
+}
+aside .town progress,
+aside input {
+  accent-color: #e3a34d;
+}
+main aside .bondHead i {
+  width: 14px;
+  height: 12px;
+  border-radius: 0;
+  background: #41232e;
+  clip-path: polygon(
+    0 17%,
+    14% 17%,
+    14% 0,
+    43% 0,
+    43% 17%,
+    57% 17%,
+    57% 0,
+    86% 0,
+    86% 17%,
+    100% 17%,
+    100% 50%,
+    86% 50%,
+    86% 67%,
+    71% 67%,
+    71% 83%,
+    57% 83%,
+    57% 100%,
+    43% 100%,
+    43% 83%,
+    29% 83%,
+    29% 67%,
+    14% 67%,
+    14% 50%,
+    0 50%
+  );
+}
+main aside .bondHead i.filled {
+  background: #ff877c;
+}
+main .shade:has(.bond) {
+  background: #32132222;
+}
+main .toast,
+main .prompt {
+  background: #344f39;
+  color: #fff1b9;
+  padding: 12px 20px;
+}
+main > .toast {
+  top: 90px;
+  max-width: 44vw;
+  white-space: normal;
+}
+main .load {
+  background: #3f2b37;
+  color: #ffdb9b;
+}
+main aside .town article {
+  background: #613932;
+  border-color: #361b28;
+}
+main aside .town .tabs button.chosen {
+  color: #ffebad;
+  background: #305742;
+}
+main aside :is(.employee, .hero, .card, .town) :is(small, p) {
+  color: #ffe4b5;
+}
+main aside .livePanel :is(.feed, .history button, textarea, select) {
+  background: #30242d;
+  color: #ffe4b5;
+}
+@media (max-width: 1150px) {
+  main .hint {
+    display: none;
+  }
+  header {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .tools {
+    gap: 0;
+  }
+  .switch button {
+    padding: 9px 11px;
+  }
+}
+
+:root[data-theme='harbor'] {
+  --edge: #10132f;
+  --panel: #18294a;
+  --wood: #344572;
+  --border: #5374a8;
+  --forest: #265d76;
+  --cream: #d1eafe;
+  --muted: #aecfe7;
+  --mint: #9feae3;
+}
+[data-theme='harbor'] header {
+  background: repeating-linear-gradient(#172442 0 3px, #192949 3px 5px, #172442 5px 13px);
+  box-shadow:
+    inset 0 3px #6ab7c0,
+    inset 0 -4px #395481;
+}
+[data-theme='harbor']
+  :is(
+    .switch,
+    .demo,
+    .tools .townLink,
+    .pin,
+    main nav.glass,
+    main aside,
+    main .toast,
+    main .prompt
+  ) {
+  border-color: #131635;
+  background: #1e3158;
+  box-shadow:
+    inset 0 0 0 2px #6db8c5,
+    inset 0 0 0 4px #394f79,
+    0 3px #12163388;
+}
+[data-theme='harbor'] .pin {
+  box-shadow: inset 0 1px #78b3d5;
+}
+[data-theme='harbor']
+  main
+  :is(.switch .on, .mainBtn, .primary, .pin.active, .pin.place, .pin:hover) {
+  background: #266a80;
+  box-shadow:
+    inset 0 2px #68c2c5,
+    inset 0 -2px #14264e;
+}
+[data-theme='harbor'] main :is(.summary, .mission, .explore, .hint) {
+  background: var(--cream);
+  box-shadow:
+    inset 0 0 0 2px #77a4ca,
+    inset 0 0 0 4px #eefaff,
+    0 3px #10153266;
+}
+[data-theme='harbor'] main :is(.summary, .mission, .explore, .hint) :is(svg, small, em, span) {
+  color: #27305a;
+}
+[data-theme='harbor'] main :is(.summaryIcon, .missionIcon) {
+  background: #90cbd9;
+  border-color: #3d689c;
+}
+[data-theme='harbor']
+  main
+  aside
+  :is(
+    .hero,
+    .card,
+    .employee,
+    .bond,
+    .tabs,
+    .town article,
+    .feed,
+    .row.bar,
+    .livePanel .history button
+  ) {
+  background: #233b63;
+  border-color: #121330;
+  box-shadow: inset 0 2px #496893;
+}
+[data-theme='harbor']
+  main
+  aside
+  :is(.card, .hero, .employee, .town, .bond)
+  :is(small, p:not(.bond p)) {
+  color: #d4e5f8;
+}
+[data-theme='harbor']
+  main
+  aside
+  :is(
+    .town .tabs button.chosen,
+    .outline,
+    .choices button,
+    .tabs button.chosen,
+    .town select,
+    .check,
+    input:not([type='checkbox']),
+    textarea,
+    select
+  ) {
+  background: #18536a;
+  border-color: #10142f;
+  color: #fcf6d9;
+}
+[data-theme='harbor'] main aside :is(button, .employee):hover {
+  background: #2f6982;
+}
+[data-theme='harbor'] kbd {
+  color: #e2f6ff;
+  background: #242949;
+  border-color: #6aa4be;
+}
+
+:root[data-theme] main header :is(.switch, .tools .townLink) {
+  background: var(--theme-board);
+  box-shadow:
+    inset 0 0 0 2px var(--theme-trim),
+    0 3px #20172e66;
+}
+:root[data-theme] main header :is(.palette, .switch .on) {
+  background: var(--theme-accent);
+}
+:root[lang='en'] .brand small {
+  letter-spacing: 1px;
+}
+:root[lang='en'] header button {
+  white-space: nowrap;
+}
+:root[lang='en'] .switch button {
+  padding: 9px 11px;
+}
+:root[lang='en'] .pin {
+  font-size: 11px;
+  gap: 3px;
+  padding: 3px 4px;
+}
+:root[lang='en'] .pin .pinRole {
+  font-size: 10px;
+}
+:root[lang='en'] .town .tabs button {
+  font-size: 12px;
+  padding: 7px;
+}
+:root[lang='en'] .town .tabs {
+  gap: 3px;
+}
+:root[lang='en'] .bond .choices {
+  flex-wrap: wrap;
+}
+:root[lang='en'] .bond .choices button {
+  font-size: 12px;
+}
+@media (max-width: 1250px) {
+  :root[lang='en'] .switch button {
+    padding: 9px 6px;
+    font-size: 12px;
+  }
+  :root[lang='en'] .pin .pinRole {
+    display: none;
+  }
+  :root[lang='en'] header .tools button {
+    padding: 7px;
+  }
+  :root[lang='en'] .switch button svg {
+    display: none;
+  }
+}
