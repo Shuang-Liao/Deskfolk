@@ -9,6 +9,9 @@ const app = await electron.launch({
     '--disable-renderer-backgrounding',
     '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'deskfolk-life-')),
     '.',
+    '--deskfolk-dev',
+    '--deskfolk-demo',
+    '--deskfolk-test-hidden',
   ],
 })
 const w = await app.firstWindow()

@@ -61,6 +61,14 @@ fs.writeFileSync(
     fs.readFileSync('node_modules/sumchecker/LICENSE', 'utf8'),
 )
 const notices = [
+  'markdown-it',
+  'highlight.js',
+  'argparse',
+  'entities',
+  'linkify-it',
+  'mdurl',
+  'punycode.js',
+  'uc.micro',
   'smol-toml',
   'vue',
   'three',
@@ -73,7 +81,10 @@ const notices = [
 ]
 fs.writeFileSync(
   path.join(out, 'Studio-Licenses.txt'),
-  notices.map((n) => n + '\n' + fs.readFileSync('node_modules/' + n + '/LICENSE', 'utf8')).join('\n\n'),
+  notices.map((n) => {
+    const license = { 'punycode.js': 'LICENSE-MIT.txt', 'uc.micro': 'LICENSE.txt' }[n] || 'LICENSE'
+    return n + '\n' + fs.readFileSync(path.join('node_modules', n, license), 'utf8')
+  }).join('\n\n'),
 )
 for (const f of ['README.md', 'README.en.md', 'LICENSE']) fs.copyFileSync(f, path.join(out, f))
 const zip = String.raw`

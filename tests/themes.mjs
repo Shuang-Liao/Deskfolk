@@ -11,7 +11,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 const user = mkdtempSync(join(tmpdir(), 'deskfolk-theme-'))
-const app = await electron.launch({ args: ['--user-data-dir=' + user, '.'], timeout: 60000 })
+const app = await electron.launch({
+  args: [
+    '--user-data-dir=' + user,
+    '.',
+    '--deskfolk-dev',
+    '--deskfolk-demo',
+    '--deskfolk-test-hidden',
+  ],
+  timeout: 60000,
+})
 try {
   const page = await app.firstWindow({ timeout: 60000 })
   const errors = []
@@ -62,19 +71,26 @@ try {
     document.querySelector('.village')?.style.backgroundImage.includes('blob:'),
   )
   await page.getByTitle('Settings', { exact: true }).click()
-  const swatch = () =>
-    page.locator('.village canvas').evaluate((canvas) => {
-      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
-      return data.some(
-        (v, i) => i % 4 === 0 && v === 218 && data[i + 1] === 135 && data[i + 2] === 65,
-      )
-    })
-  await hit('Moon Harbor')
-  await page.waitForTimeout(300)
-  assert.equal(await swatch(), false)
-  await hit('Fern Hill')
-  await page.waitForTimeout(300)
-  assert.equal(await swatch(), true)
+  // Wait for both the selected theme and a repainted canvas on software renderers.
+  async function checkTheme(name, expected) {
+    await hit(name)
+    await page.locator('.skins [aria-pressed=true]').filter({ hasText: name }).waitFor()
+    await page.waitForFunction(
+      (expected) => {
+        const canvas = document.querySelector('.village canvas')
+        if (!canvas?.width || !canvas.height) return false
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+        const swatch = data.some(
+          (v, i) => i % 4 === 0 && v === 218 && data[i + 1] === 135 && data[i + 2] === 65,
+        )
+        return swatch === expected
+      },
+      expected,
+      { polling: 200 },
+    )
+  }
+  await checkTheme('Moon Harbor', false)
+  await checkTheme('Fern Hill', true)
   await esc()
   await snap('street-en')
   await hit('Explore · Go fishing →')

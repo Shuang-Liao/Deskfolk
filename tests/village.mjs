@@ -10,6 +10,9 @@ const app = await electron.launch({
     '--disable-renderer-backgrounding',
     '--user-data-dir=' + user,
     '.',
+    '--deskfolk-dev',
+    '--deskfolk-demo',
+    '--deskfolk-test-hidden',
   ],
 })
 try {

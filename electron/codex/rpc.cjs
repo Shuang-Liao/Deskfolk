@@ -41,23 +41,30 @@ function locate() {
     ).trim()
     if (dir) paths.push(path.join(dir, 'app', 'resources', 'codex.exe'))
   } catch {}
-  const vendor = path.join(process.env.APPDATA || homedir(), 'npm', 'node_modules', '@openai', 'codex')
+  const vendor = path.join(
+    process.env.APPDATA || homedir(),
+    'npm',
+    'node_modules',
+    '@openai',
+    'codex',
+  )
   for (const base of [vendor, path.join(vendor, 'node_modules', '@openai', 'codex-win32-x64')])
     paths.push(path.join(base, 'vendor', 'x86_64-pc-windows-msvc', 'codex', 'codex.exe'))
   for (const dir of (process.env.PATH || '').split(';'))
     if (path.isAbsolute(dir)) paths.push(path.join(dir, 'codex.exe'))
   const exe = paths.find(
-    (p) => p && path.isAbsolute(p) && path.basename(p).toLowerCase() === 'codex.exe' && fs.existsSync(p),
+    (p) =>
+      p && path.isAbsolute(p) && path.basename(p).toLowerCase() === 'codex.exe' && fs.existsSync(p),
   )
   if (!exe) throw Error('未找到 codex.exe。请安装并登录 Codex 桌面版后重试。')
   return exe
 }
 class Rpc extends EventEmitter {
-  constructor(exe, cwd) {
+  constructor(exe, cwd, options = {}) {
     super()
     this.seq = 0
     this.pending = new Map()
-    const env = { ...process.env }
+    const env = { ...(options.env || process.env) }
     for (const k of Object.keys(env))
       if (
         /^CODEX_(THREAD_ID|SESSION_ID|TOOL_CALL_ID|MCP_PARENT.*|INTERNAL_ORIGINATOR_OVERRIDE|APP_TOOLS_PIPE_PATH|WINDOWS_REGISTERED_CORE|WINDOWS_SANDBOX_PACKAGE_FAMILY|APP_RUNTIME_CLI_PATH|TASK_WORKSPACE_VERIFYING_IDENTITY)$/.test(
@@ -66,12 +73,16 @@ class Rpc extends EventEmitter {
       )
         delete env[k]
     // Process-local selection. Keep user and project configuration untouched.
-    this.child = spawn(exe, ['-c', 'windows.sandbox="mxc"', 'app-server', '--stdio'], {
-      windowsHide: true,
-      cwd: cwd || path.dirname(exe),
-      env,
-      stdio: ['pipe', 'pipe', 'ignore'],
-    })
+    this.child = spawn(
+      exe,
+      ['-c', 'windows.sandbox="mxc"', ...(options.flags || []), 'app-server', '--stdio'],
+      {
+        windowsHide: true,
+        cwd: cwd || path.dirname(exe),
+        env,
+        stdio: ['pipe', 'pipe', 'ignore'],
+      },
+    )
     this.child.once('error', (e) => this.closed(e.message))
     this.child.once('exit', (c) => this.closed('Codex 连接关闭 (' + c + ')'))
     this.child.stdin.on('error', (e) => this.closed(e.message))

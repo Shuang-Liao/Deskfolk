@@ -3,7 +3,7 @@ const path = require('node:path')
 const { ipcMain, dialog, app, shell } = require('electron')
 const { pathToFileURL } = require('node:url')
 
-function registerIpc(win, home, studio, storage) {
+function registerIpc(win, home, studio, storage, workspace) {
   const channels = []
   function handle(channel, handler) {
     channels.push(channel)
@@ -11,15 +11,29 @@ function registerIpc(win, home, studio, storage) {
       if (
         event.sender !== win.webContents ||
         event.senderFrame !== win.webContents.mainFrame ||
-        event.senderFrame?.url !== pathToFileURL(home).href
+        event.senderFrame?.url !== (home instanceof URL ? home.href : pathToFileURL(home).href)
       )
         throw Error('来源无效')
       return handler(...args)
     })
   }
+  if (workspace) {
+    handle('deskfolk:workspace', async (op, data) => {
+      try {
+        return { value: await workspace.dispatch(op, data) }
+      } catch (e) {
+        return { error: e.message || '操作失败' }
+      }
+    })
+    return () => {
+      for (const channel of channels) ipcMain.removeHandler(channel)
+    }
+  }
   const themes = themeRepository(
     path.join(app.getPath('userData'), 'themes'),
-    path.join(path.dirname(home), 'themes'),
+    home instanceof URL
+      ? path.resolve(__dirname, '../../themes')
+      : path.join(path.dirname(home), 'themes'),
   )
   handle('deskfolk:themes:list', themes.list)
   handle('deskfolk:themes:images', themes.images)

@@ -1,15 +1,14 @@
 import { tr } from '../../i18n'
 import type * as T from 'three'
 import { roster } from '../../constants/people'
-import { OFFICE } from '../../constants/studio'
 import type { Screen } from '../../types/live'
 import type { Person } from '../../types/person'
-import { stations } from '../layout'
+import type { Layout } from '../layout'
 import { group, box, type Parent } from './geometry'
 import { ink } from './materials'
 import { surface, panel } from './textures'
 
-export function createSigns(shell: Parent) {
+export function createSigns(shell: Parent, { stations }: Layout) {
   return stations.map((p) => {
     const anchor = group(shell, p.x, 3.32, p.z + 0.6)
     const tex = surface(720, 152, () => {})
@@ -36,7 +35,7 @@ export function updateSigns(
     v.fillStyle = states[i] === '工作中' ? '#56f3c3' : '#75bdf9'
     v.fillRect(14, 14, 9, 124)
     v.font = 'bold 32px Arial'
-    v.fillText(('0' + (i + 1)).slice(-2), 48, 58)
+    v.fillText(String(i + 1).padStart(2, '0'), 48, 58)
     v.fillStyle = '#ffffff'
     v.font = 'bold 40px Microsoft YaHei'
     v.fillText(
@@ -77,6 +76,7 @@ export function updateDisplays(
   people: Person[],
   status: string[],
   task: string,
+  real: boolean,
   screens?: Screen[],
 ) {
   displays.forEach((t, i) => {
@@ -85,16 +85,22 @@ export function updateDisplays(
     v.fillRect(0, 0, 600, 324)
     v.fillStyle = '#66ead4'
     v.font = 'bold 24px Arial'
-    v.fillText('Deskfolk   /   ' + (i === OFFICE ? 'CEO' : ('0' + (i + 1)).slice(-2)), 28, 43)
+    v.fillText(
+      'Deskfolk   /   ' + (i === people.length ? 'CEO' : String(i + 1).padStart(2, '0')),
+      28,
+      43,
+    )
     v.fillStyle = '#ffc076'
     v.font = 'bold 23px Microsoft YaHei'
-    v.fillText(screens ? 'CODEX' : tr('模拟演示'), 458, 44)
+    v.fillText(screens ? 'CODEX' : real ? 'AI 员工' : tr('模拟演示'), 458, 44)
     v.fillStyle = 'white'
     v.font = 'bold 38px Microsoft YaHei'
     v.fillText(
-      i === OFFICE
+      i === people.length
         ? tr('老板办公室')
-        : tr(people[i].name) + ' · ' + tr(screens ? roster[i][1] : people[i].role),
+        : real
+          ? people[i].name + ' · ' + people[i].role
+          : tr(people[i].name) + ' · ' + tr(screens ? roster[i][1] : people[i].role),
       28,
       118,
       550,

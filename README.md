@@ -2,13 +2,15 @@
 
 **简体中文** · [English](./README.en.md)
 
-在一间能走进去的像素风 3D 办公室里跟进研发任务。点工位看最近的输出，走到员工身边查看执行记录，或在主管席打开本机 Codex 会话。
+桌面端从空办公室开始。可以先管理 AI 接口，也可以先创建员工。点击员工工位，选择接口和模型后即可开始普通对话或项目工作。每位员工都有独立的提示词、技能、工具授权和会话记录。
 
 **Windows x64** · **Vue 3** · **Three.js** · **Electron** · [MIT](LICENSE)
 
 ![离线演示中的 12 个工位、老板办公室、会议室与咖啡区](docs/office.png)
 
 [第一次启动](#第一次启动) · [经营工位小镇](#经营工位小镇) · [接入本机 Codex](#接入本机-codex) · [项目架构](#项目架构) · [数据存储与迁移](#数据存储与迁移) · [开发与验证](#开发与验证)
+
+桌面开发模式用 `npm.cmd run dev:desktop` 打开 [AI 工作室](#管理接口与员工)。用 `npm.cmd run dev:town` 进入下方介绍的像素小镇、主题和原有 Codex 演示。两个模式的员工名册彼此独立。
 
 ## 语言与主题
 
@@ -56,7 +58,7 @@
 
 ![月灯港画风下的星岩谷](docs/moonridge.png)
 
-场景底图和采集物图集由图像生成工具创作。人物、寻路、鱼竿、浮漂与环境动效由游戏代码实现。探索记录保存在本机。构建后运行 `npm.cmd run test:explore` 和 `npm.cmd run test:life` 检查街道、钓鱼、采集、画风切换和读档。
+场景底图和采集物图集由图像生成工具创作。人物、寻路、鱼竿、浮漂与环境动效由游戏代码实现。探索记录保存在本机。运行 `npm.cmd run test:explore` 和 `npm.cmd run test:life` 检查街道、钓鱼、采集、画风切换和读档。
 
 ## 第一次启动
 
@@ -66,9 +68,47 @@
 git clone https://github.com/Shuang-Liao/Deskfolk.git
 cd Deskfolk
 npm.cmd ci
-npm.cmd run build
-npm.cmd start
+npm.cmd run dev:desktop
 ```
+
+### 管理接口与员工
+
+顶部「AI 接口」始终可用，即使员工名册为空也能添加、导入、测试、编辑、停用和删除接口。员工的默认接口和模型可留空。两者可以按任意顺序配置。
+
+1. 选择「AI 接口 → 手动新增」。可以选「自定义」，填写名称、接入方式、Base URL、API Key 和模型，也可使用预设添加 DeepSeek、本机已登录的 Codex，或使用 Chat Completions / Responses 协议的兼容接口。模型 ID 以服务商实际开放的为准，多个 ID 用逗号分隔。连接和工具测试可能消耗额度。
+2. 在「添加员工」选择岗位模板或完全自定义。分别填写基础信息、提示词，在 Skill 和 MCP 标签按需勾选。推荐项需手动启用。保存后创建一个工位，员工数量可超过 12。
+3. 在「技能中心」按用途查看技能，也可从 GitHub 或本地导入带 SKILL.md 的目录。内置技能来自 [pm-skills](https://github.com/phuryn/pm-skills) 和 [anthropics/skills](https://github.com/anthropics/skills)，来源、版本和许可文件随技能保留。在「详情与定制」中可以调整公共分类，或为已启用该技能的员工保存专属副本。
+4. 在「MCP 服务」连接 Streamable HTTP 服务或可信的本机 stdio 程序。编辑服务可更改服务分类。员工的 MCP 标签支持按服务筛选，再按工具用途展开。Skill 和 MCP 都支持搜索、只看已选以及逐项勾选。分类根据名称与描述等信息推断，不决定权限。
+5. 点击工位或「员工名册 → 对话」创建会话。有默认接口时，新会话会预选员工的默认模型。未设置时需明确选择本次会话的接口与模型，选择不会回写员工资料。项目会话需选择本机目录。可从普通对话选择消息或生成摘要，预览后带入新项目会话。当前工作室支持独立员工，团队协作保留在演示版中。
+
+停用接口会暂停相关会话。删除接口或更改服务地址、协议时，会提示确认受影响的员工和会话。确认后清除相关员工的默认接口，原会话保留为只读，不会将历史消息自动发给其他供应商。
+
+### 从 CC Switch 导入接口
+
+在桌面端打开「AI 接口 → 从 CC Switch 导入」。默认只读扫描当前用户目录下的 `.cc-switch/cc-switch.db`。使用自定义存储位置时，选择包含这个文件的目录。在同一个窗口内切换「手动新增」和「从 CC Switch 导入」会保留未提交的填写内容与勾选。侧栏按来源应用分组，可搜索供应商或模型，点击模型数量即可核对或修改模型 ID。切换应用会保留勾选。核对后点「导入所选接口」。导入后可选择其中一个模型分别测试回复和工具调用。测试会向服务商发送固定的测试消息，可能消耗额度。
+
+- Codex 的 API Key 配置会读取当前供应商地址、协议、默认模型和可识别的模型目录。官方登录项使用本机 Codex 当前登录，不复制账号令牌。选择 `default` 时以账号公布的默认模型为准。
+- 「使用中」取自 CC Switch 当前供应商设置，优先读取同目录的 `settings.json`，缺失时使用数据库标记。仅导入直连配置，不会切换供应商或迁移路由与聚合规则。
+- 识别部分声明 OpenAI 兼容协议的其他配置。原生 Anthropic、Gemini、未解析的环境变量及不完整配置会显示为不可导入。不会执行 CC Switch 中的脚本。导入时会按来源或名称、地址和协议识别已有连接并避免覆盖，也不会持续同步。
+- 所有接口先预览，按勾选结果一次性写入本机。导入期间源配置变化、系统加密不可用或写入失败时整批回滚。
+
+### 会话、技能与上下文
+
+- 每次显示最近 40 条消息，可向前加载。重新生成会保留先前的回答。若上一轮调用过工具，重新执行前会提示核对，审批仍按当前授权处理。
+- 仅在首次请求尚未收到响应时对网络异常和部分临时 HTTP 错误有限重试。中途断开后保留已生成内容和状态，避免自动重放工具。用量采用模型返回的计数，缺少计数时不显示。
+- 上下文按约 48,000 tokens 估算，扣除提示词与工具定义。接近上限时，使用当前模型压缩早期对话，摘要会缓存，历史原文保留。摘要会额外消耗额度，实际限制取决于服务商和模型。
+- 多个技能默认提供名称和简介，模型通过 `skill_read` 加载正文并用 `skill_reference` 读取资料。可在输入框中输入 `$create-prd` 等技能名指定短技能。单个短技能随提示词直接加载。技能详情会列出脚本运行时、部分依赖清单和缺失引用，不自动安装第三方包。
+
+### 本地数据与授权
+
+- 桌面数据保存在 Electron 用户目录的 studio.db。首次从旧版 v1 升级会备份为 studio-before-workspace.db，旧演示名册与真实员工分开保存。API Key 和 MCP 令牌通过 Electron safeStorage 加密，提示词、项目路径和对话记录保存在本地数据库，未做整库加密。
+- 对话、已选技能内容和工具返回值可能发送至所选模型。项目工具可读取所选目录内的文本，写入需逐次批准。请仅选择适合该服务处理的项目。
+- 本地 MCP 程序以当前用户权限启动，请核实程序和参数。仅当工具声明只读且手动标为可信，已授权员工才能免确认调用。变更服务连接、凭据或工具定义后需要重新授权。
+- 导入技能不会执行脚本。执行 scripts/ 下的 Python 或 JavaScript 需逐次确认，要求本机 Codex 支持 Windows MXC 沙箱及对应运行时。使用临时只读技能副本，禁用网络，限时 30 秒。
+
+## 旧版演示与操作说明
+
+以下说明适用于浏览器演示或使用 `npm.cmd run dev:town` 启动的小镇演示。
 
 只想预览 3D 场景时，安装根目录依赖后直接运行 `npm.cmd run dev`，打开 Vite 输出的地址即可。浏览器支持离线模拟、员工编辑和显示设置。连接本机 Codex 需要桌面应用。
 
@@ -110,7 +150,7 @@ Deskfolk 0.3.0 桌面版使用独立的应用数据目录，首次初始化时�
 
 ## 项目架构
 
-浏览器预览和 Electron 桌面应用共用一套 Vue 界面和 Three.js 场景。启动时，[main.ts](src/main.ts) 等待存储初始化完成，把数据和适配器注入 Vue，再挂载 [App.vue](src/App.vue)。根组件只渲染 [StudioView.vue](src/views/StudioView.vue)，场景、工具栏和各业务面板在视图层组合。
+[App.vue](src/App.vue) 通过预加载桥选择入口。桌面默认挂载 [Workspace.vue](src/workspace/Workspace.vue)，通过 `deskfolk:workspace` 调用 [工作室主进程](electron/workspace/index.cjs)。`staff_profiles` 和 `staff_desks` 保存真实员工与动态工位，`connections` 独立保存接口，`conversations` 和 `messages` 保存会话。浏览器和桌面小镇演示共用 [StudioView.vue](src/views/StudioView.vue)，由 [main.ts](src/main.ts) 注入演示存储和主题。以下有关 12 个工位及离线任务的说明仅适用于演示模式。
 
 ```mermaid
 flowchart TD
@@ -220,11 +260,14 @@ flowchart TD
 
 | 命令 | 用途 |
 | --- | --- |
+| `npm.cmd run dev:desktop` | 打开 AI 工作室 |
+| `npm.cmd run dev:town` | 打开桌面小镇演示 |
+| `npm.cmd run test:workspace` | 在临时工作室验证接口、员工、权限及桌面交互 |
 | `npm.cmd run dev` | 用 Vite 调试浏览器中的离线场景 |
 | `npm.cmd run test:storage` | 在临时目录和独立浏览器环境验证 SQLite、Electron IPC、IndexedDB、迁移与并发初始化，无需构建 |
-| `npm.cmd run test:town` | 检查小镇奖励、员工互动与存档恢复。桌面交互部分需要已有的前端构建产物 |
+| `npm.cmd run test:town` | 检查小镇奖励、员工互动与存档恢复，使用开发服务器 |
 | `npm.cmd run test:bridge` | 使用模拟事件检查会话、权限、终端探测和示例岗位 |
-| `npm.cmd test` | 构建后运行 Electron 交互测试，使用临时用户目录 |
+| `npm.cmd test` | 使用开发服务器运行 Electron 演示交互测试，使用临时用户目录 |
 | `npm.cmd run package` | 先安装 tools 依赖，再生成 Windows x64 程序与 ZIP，输出到 release 目录 |
 
 存储测试使用 Node.js 24、项目安装的 Electron 和本机 Chrome。如仅安装了 Edge，可先在 PowerShell 设置 `$env:DESKFOLK_BROWSER = 'msedge'`。测试不会打开日常使用的工作室数据库，也不需要登录 Codex。

@@ -1,6 +1,5 @@
 import type * as T from 'three'
-import { OFFICE } from '../../constants/studio'
-import { points } from '../layout'
+import type { Layout } from '../layout'
 import { group, box, ball, cyl, rod, batch, type Parent } from '../helpers/geometry'
 import { ink, white, wood, leg, mint, brass } from '../helpers/materials'
 import { surface, panel, sign, shadow } from '../helpers/textures'
@@ -8,13 +7,14 @@ import { chair, plant, mug } from './furniture'
 
 export function createDesks(
   scene: T.Scene,
+  { points, count }: Layout,
   obstacle: (x: number, z: number, width: number, depth: number) => void,
 ) {
   const displays: T.CanvasTexture[] = []
-  for (let i = 0; i <= OFFICE; i++) {
+  for (let i = 0; i <= count; i++) {
     const { x, z } = points[i],
       desk = group(scene, x, 0, z)
-    if (i !== OFFICE) {
+    if (i !== count) {
       const tone = ['#377e89', '#53699b', '#bd6951', '#258886'][i % 4]
       rugDesk(desk, tone)
       chair(desk, 0, -0.62, tone)
@@ -32,8 +32,8 @@ export function createDesks(
       shadow(desk, 0, 0.55, 3.74, 2.04, 0.068)
       obstacle(x, z, 3.16, 2.45)
     }
-    const top = i === OFFICE ? 1.24 : 1.19
-    const work = group(desk, 0, top, i === OFFICE ? -0.24 : 0)
+    const top = i === count ? 1.24 : 1.19
+    const work = group(desk, 0, top, i === count ? -0.24 : 0)
     box(work, ink, -0.1, 0.014, 0.526, 1.79, 0.026, 0.919, 0.011)
     box(work, '#92a4ad', -0.04, 0.057, 0.216, 0.896, 0.057, 0.281, 0.027)
     for (let n = 0; n < 10; n++)
@@ -74,7 +74,7 @@ export function createDesks(
       cyl(cap, i % 2 ? mint : brass, 0, -0.09, 0, 0.085, 0.237, 0.18)
       cyl(cap, white, 0, -0.21, 0, 0.152, 0.014)
     }
-    if (i !== OFFICE) {
+    if (i !== count) {
       for (let k = 0; k < 2; k++)
         box(
           work,

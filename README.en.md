@@ -2,6 +2,8 @@
 
 [简体中文](./README.md) · **English**
 
+The desktop app starts with an empty AI workspace. Run `npm.cmd run dev:desktop` for the workspace or `npm.cmd run dev:town` for the town and theme features described below. Each mode has its own roster.
+
 Walk through a pixel-art 3D office to see what your development team is working on. Click a desk to read the latest output, walk up to a teammate to inspect the task history, or open a local Codex session at the supervisor’s desk.
 
 **Windows x64** · **Vue 3** · **Three.js** · **Electron** · [MIT](LICENSE)
@@ -51,7 +53,7 @@ Walk east past the carpenter or press G to leave the street. Use M for the map, 
 
 ![Starrock Gorge in Moonlit Harbor](docs/moonridge.png)
 
-The backgrounds and resource sprites are AI-generated. Characters, navigation, casting and animated effects run in the game. Progress stays on this device. Run `npm.cmd run test:explore` and `npm.cmd run test:life` after building to check navigation, fishing, mining, themes and saves.
+The backgrounds and resource sprites are AI-generated. Characters, navigation, casting and animated effects run in the game. Progress stays on this device. Run `npm.cmd run test:explore` and `npm.cmd run test:life` to check navigation, fishing, mining, themes and saves.
 
 ## Quick start
 
@@ -61,11 +63,12 @@ Use Windows x64 with Node.js 24 and npm 11. Run these commands in PowerShell.
 git clone https://github.com/Shuang-Liao/Deskfolk.git
 cd Deskfolk
 npm.cmd ci
-npm.cmd run build
-npm.cmd start
+npm.cmd run dev:desktop
 ```
 
-For a browser preview, install the root dependencies, run `npm.cmd run dev` and open the URL printed by Vite. The browser supports the offline demo, employee edits and display settings. Connecting to local Codex requires the desktop app.
+In the workspace, manage connections under **AI 接口** even with an empty roster. Add providers manually or select **从 CC Switch 导入** to preview compatible providers by app. Importing does not switch providers in CC Switch or copy login tokens. Employees can have an optional default connection. Choose a model for each conversation. Removing a provider preserves its conversations as read-only history.
+
+For the following town demo, run `npm.cmd run dev:town`. For a browser preview, install the root dependencies, run `npm.cmd run dev` and open the URL printed by Vite. The browser supports the offline demo, employee edits and display settings. Connecting to local Codex requires the desktop app.
 
 The app starts in **offline demo mode** on first launch. You can explore without a Codex account. You can switch the interface between Chinese and English in Settings.
 
@@ -110,7 +113,7 @@ The task panel lists recent sessions for the current account and selected direct
 
 ## Project architecture
 
-The browser preview and Electron desktop app share a Vue interface and a Three.js scene. [main.ts](src/main.ts) waits for storage, injects the adapter and initial data into Vue, then mounts [App.vue](src/App.vue). The root component renders [StudioView.vue](src/views/StudioView.vue), which composes the scene, toolbar and panels.
+The browser preview and Electron town demo share a Vue interface and a Three.js scene. [main.ts](src/main.ts) waits for storage, injects the adapter and initial data into Vue, then mounts [App.vue](src/App.vue). The root component renders [StudioView.vue](src/views/StudioView.vue), which composes the scene, toolbar and panels.
 
 ```mermaid
 flowchart TD
