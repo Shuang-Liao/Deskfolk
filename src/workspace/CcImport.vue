@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   FolderOpen,
   RefreshCw,
@@ -23,12 +23,13 @@ type Entry = Source & {
   checked: boolean
   expanded: boolean
 }
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: []; busy: [value: boolean] }>()
 const items = ref<Entry[]>([]),
   busy = ref(false),
   warning = ref(''),
   active = ref(''),
   query = ref('')
+watch(busy, (value) => emit('busy', value))
 const apps = computed(() =>
   [...new Set(items.value.map((c) => c.app))].map((name) => ({
     name,
@@ -125,7 +126,7 @@ onMounted(() => scan())
 </script>
 <template>
   <div class="ws-line cc-toolbar">
-    <h3 class="grow">从 CC Switch 导入</h3>
+    <p class="grow">只读扫描本机供应商，勾选后可核对模型。</p>
     <button :disabled="busy" @click="scan()"><RefreshCw />重新扫描</button>
     <button :disabled="busy" @click="scan(true)"><FolderOpen />选择数据目录</button>
   </div>
@@ -229,7 +230,7 @@ onMounted(() => scan())
 .cc-browser {
   display: grid;
   grid-template-columns: 202px minmax(0, 1fr);
-  height: clamp(230px, calc(100vh - 420px), 415px);
+  height: clamp(230px, calc(100vh - 460px), 415px);
   border: 1px solid var(--stroke);
   border-radius: 14px;
   overflow: hidden;

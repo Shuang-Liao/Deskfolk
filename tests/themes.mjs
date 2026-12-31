@@ -75,15 +75,19 @@ try {
   async function checkTheme(name, expected) {
     await hit(name)
     await page.locator('.skins [aria-pressed=true]').filter({ hasText: name }).waitFor()
-    await page.waitForFunction((expected) => {
-      const canvas = document.querySelector('.village canvas')
-      if (!canvas?.width || !canvas.height) return false
-      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
-      const swatch = data.some(
-        (v, i) => i % 4 === 0 && v === 218 && data[i + 1] === 135 && data[i + 2] === 65,
-      )
-      return swatch === expected
-    }, expected, { polling: 200 })
+    await page.waitForFunction(
+      (expected) => {
+        const canvas = document.querySelector('.village canvas')
+        if (!canvas?.width || !canvas.height) return false
+        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+        const swatch = data.some(
+          (v, i) => i % 4 === 0 && v === 218 && data[i + 1] === 135 && data[i + 2] === 65,
+        )
+        return swatch === expected
+      },
+      expected,
+      { polling: 200 },
+    )
   }
   await checkTheme('Moon Harbor', false)
   await checkTheme('Fern Hill', true)

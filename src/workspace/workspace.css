@@ -590,10 +590,10 @@
 .ws-start button:first-child {
   border: 1px solid var(--stroke);
 }
-.ws-panel:has(.cc-browser) {
+.ws-panel:has(.ws-add-mode) {
   width: min(1020px, 94vw);
 }
-.ws-body:has(.cc-browser) {
+.ws-body:has(.ws-add-mode) {
   gap: 13px;
   padding-top: 14px;
 }

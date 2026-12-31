@@ -7,6 +7,7 @@ import { Plus, Trash2, Download, Search } from 'lucide-vue-next'
 import { call, clone, data, error, refresh, toast, type Connection, type Server } from './state'
 const props = defineProps<{ servers: boolean }>()
 const importing = ref(false)
+const importBusy = ref(false)
 const testModels = ref<Record<number, string>>({})
 const title = props.servers ? 'MCP 服务' : 'AI 接口'
 const presets = [
@@ -36,6 +37,11 @@ const blank = () => ({
   tools: [] as Server['tools'],
   trusted: [] as string[],
 })
+const presetName = ref('')
+function usePreset(preset?: (typeof presets)[number]) {
+  d.value = { ...blank(), ...preset }
+  presetName.value = preset?.name || ''
+}
 const d = ref(blank()),
   editing = ref(false),
   busy = ref(false)
@@ -70,7 +76,7 @@ function edit(item?: Server | Connection) {
       d.value.enabled = !!item.enabled
       d.value.model = item.models.join(', ')
     }
-  } else if (!props.servers) Object.assign(d.value, presets[0])
+  } else if (!props.servers) usePreset(presets[0])
   editing.value = true
 }
 async function task(fn: () => Promise<void>) {
@@ -84,12 +90,17 @@ async function task(fn: () => Promise<void>) {
     busy.value = false
   }
 }
-function closeImport() {
-  importing.value = false
-  search.value = ''
-  filter.value = ''
+function startImport() {
+  edit()
+  importing.value = true
 }
 function cancel() {
+  importing.value = false
+  importBusy.value = false
+  if (!props.servers) {
+    search.value = ''
+    filter.value = ''
+  }
   editing.value = false
   d.value = blank()
 }
@@ -134,8 +145,7 @@ function save() {
     })
     await refresh()
     delete testModels.value[draft.id]
-    editing.value = false
-    d.value = blank()
+    cancel()
     toast(props.servers ? '工具已同步，服务或工具变更后需重新授权' : '接口已保存')
   })
 }
@@ -162,8 +172,24 @@ function test(id: number, tools = false) {
 </script>
 <template>
   <div class="ws-body">
-    <CcImport v-if="importing" @done="closeImport" />
-    <template v-else-if="!editing">
+    <div v-if="editing && !servers && !d.id" class="ws-add-mode">
+      <div class="method-switch" role="group" aria-label="新增接口方式">
+        <button
+          :aria-pressed="!importing"
+          :disabled="busy || importBusy"
+          @click="importing = false"
+        >
+          <Plus />手动新增
+        </button>
+        <button :aria-pressed="importing" :disabled="busy || importBusy" @click="importing = true">
+          <Download />从 CC Switch 导入
+        </button>
+      </div>
+      <KeepAlive>
+        <CcImport v-if="importing" @done="cancel" @busy="importBusy = $event" />
+      </KeepAlive>
+    </div>
+    <template v-if="!editing">
       <div class="ws-line">
         <p>
           {{
@@ -172,10 +198,12 @@ function test(id: number, tools = false) {
               : '测试模型回复或工具调用可能消耗少量额度。'
           }}
         </p>
-        <button v-if="!servers" :disabled="busy" @click="importing = true">
+        <button v-if="!servers" :disabled="busy" @click="startImport">
           <Download />从 CC Switch 导入
         </button>
-        <button class="ws-primary" @click="edit()"><Plus />添加{{ title }}</button>
+        <button class="ws-primary" :disabled="busy" @click="edit()">
+          <Plus />{{ servers ? '添加MCP 服务' : '手动新增' }}
+        </button>
       </div>
       <div class="ws-line" v-if="!servers && data.connections.length">
         <Search /><input
@@ -235,19 +263,26 @@ function test(id: number, tools = false) {
         </div>
       </component>
     </template>
-    <template v-else>
-      <div v-if="!servers && !d.id" class="ws-wrap">
+    <template v-else-if="!importing">
+      <div v-if="!servers && !d.id" class="ws-wrap presets">
+        <small>快速填写</small>
         <button
           v-for="p in presets"
           :key="p.name"
-          :class="{ chosen: d.name === p.name }"
-          @click="Object.assign(d, blank(), p)"
+          :class="{ chosen: presetName === p.name }"
+          :aria-pressed="presetName === p.name"
+          @click="usePreset(p)"
         >
           {{ p.name }}
         </button>
+        <button :class="{ chosen: !presetName }" :aria-pressed="!presetName" @click="usePreset()">
+          自定义
+        </button>
       </div>
       <div class="ws-grid">
-        <label>名称<input v-model="d.name" /></label>
+        <label
+          >名称<input v-model="d.name" :placeholder="servers ? '服务名称' : '例如，团队 AI 服务'"
+        /></label>
         <label
           >接入方式<select v-model="d.kind" @change="d.token = ''">
             <template v-if="servers"
@@ -287,9 +322,17 @@ function test(id: number, tools = false) {
         ></template>
       </template>
       <template v-else>
-        <label v-if="d.kind !== 'codex'"
-          >Base URL<input v-model="d.url" placeholder="https://example.com/v1"
-        /></label>
+        <div v-if="d.kind !== 'codex'" class="ws-grid">
+          <label>Base URL<input v-model="d.url" placeholder="https://example.com/v1" /></label>
+          <label
+            >API Key · 本机加密<input
+              type="password"
+              autocomplete="new-password"
+              v-model="d.token"
+              :disabled="d.clear"
+              :placeholder="d.hasSecret ? '•••••••• 留空保留原凭据' : '无凭据可留空'"
+          /></label>
+        </div>
         <p v-else>复用本机 Codex 登录。default 表示使用 Codex 默认模型。</p>
         <label
           >模型名称（多个用逗号分隔）<input v-model="d.model" placeholder="填写服务商提供的模型 ID"
@@ -297,8 +340,8 @@ function test(id: number, tools = false) {
         <label class="ws-choice"><input type="checkbox" v-model="d.enabled" />启用接口</label>
       </template>
       <template v-if="d.kind !== 'codex'">
-        <label
-          >{{ servers ? '访问令牌' : 'API Key' }} · 本机加密<input
+        <label v-if="servers"
+          >访问令牌 · 本机加密<input
             type="password"
             autocomplete="new-password"
             v-model="d.token"
@@ -329,6 +372,7 @@ function test(id: number, tools = false) {
         </details>
       </template>
       <div class="ws-foot">
+        <small v-if="!servers && !d.id" class="grow">仅保存到本机，可在接口列表测试连接。</small>
         <button :disabled="busy" @click="cancel">取消</button
         ><button :disabled="busy" class="ws-primary" @click="save">
           {{ busy ? '处理中…' : servers ? '连接并同步工具' : '保存接口' }}
@@ -338,6 +382,30 @@ function test(id: number, tools = false) {
   </div>
 </template>
 <style scoped>
+.ws-add-mode {
+  display: contents;
+}
+.method-switch {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--stroke);
+}
+.presets button,
+.method-switch button {
+  transition: none;
+}
+.method-switch button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--dim);
+  padding: 10px 12px 13px;
+}
+.method-switch button[aria-pressed='true'] {
+  color: var(--aqua);
+  border-bottom-color: var(--aqua);
+}
+
 .ws-line .filter {
   width: auto;
   max-width: 40%;
