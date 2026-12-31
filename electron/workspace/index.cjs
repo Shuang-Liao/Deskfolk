@@ -4,6 +4,7 @@ const { repository } = require('./store.cjs')
 const { vault, field, check, bounded } = require('./common.cjs')
 const { library } = require('./skills.cjs')
 const { actions } = require('./actions.cjs')
+const { discover, effort } = require('./models.cjs')
 const { generate } = require('./providers.cjs')
 
 function workspace({
@@ -34,13 +35,14 @@ function workspace({
       progress: job?.progress || '',
     }
   }
-  function options(c, model, signal) {
+  function options(c, model, signal, intensity) {
     check(c.enabled, '此接口已停用')
     check(JSON.parse(c.models).includes(model), '该模型已移除，请恢复原模型或新建会话')
     return {
       connection: c,
       secret: keys.reveal(c.secret),
       model,
+      effort: effort(c, model, intensity),
       signal,
       cwd: path.join(root, 'empty-context'),
     }
@@ -50,7 +52,7 @@ function workspace({
     check(!active.has(d.id), '会话正在回复中')
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(300000)])
-    const base = options(store.connection(thread.connection), thread.model, signal)
+    const base = options(store.connection(thread.connection), thread.model, signal, thread.effort)
     let text, user
     if (d.retry) {
       const latest = store.row(
@@ -221,6 +223,15 @@ function workspace({
       }
       case 'ccImport':
         return cc.save(d.selected)
+      case 'listModels':
+        return discover(d, store, keys, lifetime.signal, path.join(root, 'empty-context'))
+      case 'setEffort': {
+        check(!active.has(d.id), '请等待本次回复完成')
+        const t = store.thread(d.id)
+        const value = effort(store.connection(t.connection), t.model, d.effort)
+        store.run('UPDATE conversations SET effort=? WHERE id=?', value, d.id)
+        return value
+      }
       case 'saveConnection':
         checkIdle(d.id)
         return store.saveConnection(d)
@@ -306,7 +317,7 @@ function workspace({
         return
       case 'summary': {
         const t = store.thread(d.id)
-        const opts = options(store.connection(t.connection), t.model, lifetime.signal)
+        const opts = options(store.connection(t.connection), t.model, lifetime.signal, t.effort)
         let text = ''
         const history = store
           .history(d.id)

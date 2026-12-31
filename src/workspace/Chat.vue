@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import EffortSelect from './EffortSelect.vue'
 import MessageBody from './MessageBody.vue'
 import {
   Plus,
@@ -79,7 +80,32 @@ const input = ref(''),
 const connection = ref(props.employee.connection),
   model = ref(props.employee.model)
 const enabled = computed(() => data.connections.filter((c) => c.enabled))
-const models = computed(() => enabled.value.find((c) => c.id === connection.value)?.models || [])
+const source = computed(() => enabled.value.find((c) => c.id === connection.value))
+const models = computed(() => source.value?.models || [])
+const intensity = ref('')
+const savingEffort = ref(false)
+function resetEffort() {
+  const p = props.employee
+  const own = p.connection === connection.value && p.model === model.value
+  intensity.value = (own && p.effort) || source.value?.preferences[model.value]?.effort || ''
+}
+function switchConnection() {
+  model.value = models.value[0] || ''
+  resetEffort()
+}
+async function changeEffort(value?: string) {
+  const thread = current.value
+  if (!thread || active.value || savingEffort.value) return
+  savingEffort.value = true
+  try {
+    thread.effort = await call<string>('setEffort', { id: thread.id, effort: value || '' })
+    await refresh()
+  } catch (e) {
+    error(e)
+  } finally {
+    savingEffort.value = false
+  }
+}
 const canSend = computed(
   () => !!modelInfo.value?.enabled && modelInfo.value.models.includes(current.value?.model || ''),
 )
@@ -133,6 +159,7 @@ function compose() {
     ? props.employee.connection
     : null
   model.value = connection.value ? props.employee.model : ''
+  resetEffort()
   project.value = null
   directory.value = ''
   ticket.value = ''
@@ -173,6 +200,7 @@ async function create() {
       ticket: ticket.value,
       connection: connection.value,
       model: model.value,
+      effort: intensity.value,
       context: directory.value ? context.value : '',
     })
     await open(id)
@@ -217,6 +245,7 @@ async function rename() {
 async function send(retry?: number) {
   if (
     !canSend.value ||
+      savingEffort.value ||
     (!retry && !input.value.trim()) ||
     active.value ||
     loading.value ||
@@ -296,7 +325,7 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
       <p v-else-if="!props.employee.connection">请选择本次会话使用的接口，不会更改员工设置。</p>
       <div v-if="enabled.length" class="ws-grid">
         <label
-          >接口<select v-model="connection" @change="model = models[0] || ''">
+          >接口<select v-model="connection" @change="switchConnection">
             <option :value="null" disabled>选择 AI 接口</option>
             <option v-for="c in enabled" :value="c.id" :key="c.id">
               {{ c.name }}
@@ -304,11 +333,21 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
           </select></label
         >
         <label
-          >模型<select v-model="model" :disabled="!connection">
+          >模型<select @change="resetEffort" v-model="model" :disabled="!connection">
             <option v-if="!connection" value="">请先选择接口</option>
             <option v-for="m in models" :key="m">{{ m }}</option>
           </select></label
         >
+      </div>
+      <div class="ws-line" v-if="source && model">
+        <small>本次会话推理档位</small>
+        <EffortSelect
+          label="本次会话推理档位"
+          v-model="intensity"
+          :url="source.url"
+          :kind="source.kind"
+          :info="source.preferences[model]"
+        />
       </div>
       <div class="ws-wrap">
         <button :class="{ chosen: !directory }" @click="selectProject()">普通对话</button>
@@ -370,6 +409,16 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
           <strong>{{ modelInfo?.name || current.connection_name }} · {{ current.model }}</strong>
           <p>{{ current.directory || '普通对话' }}</p>
         </div>
+        <EffortSelect
+          v-if="modelInfo && canSend"
+          label="会话推理档位"
+          :model-value="current.effort"
+          :url="modelInfo.url"
+          :kind="modelInfo.kind"
+          :info="modelInfo.preferences[current.model]"
+          :disabled="active || savingEffort"
+          @update:model-value="changeEffort"
+        />
         <button title="重命名" @click="title = current.title"><Pencil /></button
         ><button class="danger" title="删除会话" :disabled="active" @click="remove">
           <Trash2 />
@@ -414,7 +463,7 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
                 <button @click="copyAnswer(m.content)" title="复制回答"><Copy /></button>
                 <button
                   v-if="i === messages.length - 1 && !active"
-                  :disabled="!canSend || loading"
+                  :disabled="!canSend || loading || savingEffort"
                   @click="send(m.id)"
                 >
                   <RotateCcw />{{ m.state === 'done' ? '重新生成' : '重试' }}
@@ -455,7 +504,7 @@ onMounted(() => (threads.value.length ? open(threads.value[0].id) : compose()))
         ><button
           v-else
           class="ws-primary"
-          :disabled="loading || !input.trim() || !canSend"
+          :disabled="loading || savingEffort || !input.trim() || !canSend"
           @click="send()"
         >
           <Send />发送

@@ -37,6 +37,20 @@ test(
     source.close()
     let n = 0
     const api = createServer(async (req, res) => {
+      if (req.url === '/v1/models') {
+        assert.equal(req.headers.authorization, 'Bearer example-key')
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            data: [
+              { id: 'example-flash', effort: { supported_levels: ['low', 'high'] } },
+              { id: 'example-pro' },
+              { id: 'example-lite' },
+            ],
+          }),
+        )
+        return
+      }
       if (req.url === '/mcp') {
         let raw = ''
         for await (const chunk of req) raw += chunk
@@ -143,12 +157,28 @@ test(
     await shot('independent')
     await btn('AI 接口').click()
     await btn('手动新增').click()
+    await page.getByLabel('填完自动获取').check()
     await page.getByLabel('Base URL').fill('http://127.0.0.1:' + api.address().port + '/v1')
     await page.getByLabel(/API Key/).fill('example-key')
+    await page.getByLabel(/API Key/).blur()
+    await page.getByRole('checkbox', { name: 'example-flash' }).check()
+    await page.getByLabel('example-flash 默认推理档位').selectOption('low')
+    await page.getByPlaceholder('搜索模型 ID').fill('pro')
+    assert.equal(await page.locator('.model-row').count(), 1)
+    await btn('全选当前').click()
+    await page.getByPlaceholder('搜索模型 ID').fill('')
+    assert.equal(await page.locator('.model-row input:checked').count(), 2)
+    await page.getByPlaceholder('搜索模型 ID').blur()
     await shot('manual')
     await btn('保存接口').click()
     await btn('测试连接').click()
     await page.getByText('模型回复正常').waitFor()
+    await btn('编辑').click()
+    await btn('获取模型').click()
+    await page.getByRole('checkbox', { name: 'example-lite' }).waitFor()
+    assert.equal(await page.locator('.model-row input:checked').count(), 2)
+    assert.equal(await page.getByLabel('example-flash 默认推理档位').inputValue(), 'low')
+    await btn('取消').click()
     n = 0
     assert.equal(
       await page.evaluate(
@@ -249,7 +279,10 @@ test(
     await page.getByText('请选择本次会话使用的接口，不会更改员工设置。').waitFor()
     assert.equal(await btn('创建会话').isEnabled(), false)
     await page.locator('.ws-chat .ws-grid select').first().selectOption({ label: 'DeepSeek' })
+    assert.equal(await page.getByLabel('本次会话推理档位').inputValue(), 'low')
+    await page.getByLabel('本次会话推理档位').selectOption('high')
     await btn('创建会话').click()
+    await page.getByLabel('会话推理档位', { exact: true }).selectOption('low')
     await page.locator('.ws-thread textarea').fill('帮我梳理设备需求')
     await btn('发送').click()
     await page.getByText('收到设备需求').waitFor()
@@ -283,6 +316,8 @@ test(
     const snapshot = await page.evaluate(
       async () => (await window.studio.workspace.call('snapshot', {})).value,
     )
+    assert.equal(snapshot.threads[0].effort, 'low')
+    assert.deepEqual(snapshot.connections[0].models, ['example-flash', 'example-pro'])
     assert.equal(snapshot.staff[0].connection, null)
     assert.equal(snapshot.staff[0].model, '')
     assert.equal(snapshot.threads[0].connection, snapshot.connections[0].id)

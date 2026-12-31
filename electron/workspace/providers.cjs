@@ -4,6 +4,7 @@ const { cleanEnv } = require('./mcp.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 
+const { applyEffort } = require('./models.cjs')
 const { events, post } = require('./stream.cjs')
 function countUsage(value) {
   if (!value) return null
@@ -18,6 +19,7 @@ async function api({
   connection: c,
   secret,
   model,
+  effort,
   system,
   messages,
   tools,
@@ -46,6 +48,7 @@ async function api({
         ? { instructions: system, input }
         : { messages: [{ role: 'system', content: system }, ...input] }),
     }
+    applyEffort(body, c, effort)
     if (specs.length) body.tools = specs
     if (!responses && usage) body.stream_options = { include_usage: true }
     if (responses) body.store = false
@@ -157,7 +160,19 @@ async function api({
 }
 
 // Each turn gets an ephemeral thread. Only the application's selected history is replayed.
-async function codex({ cwd, model, system, messages, tools, delta, invoke, signal, usage }) {
+async function codex({
+  cwd,
+  model,
+  effort,
+  listOnly,
+  system,
+  messages,
+  tools,
+  delta,
+  invoke,
+  signal,
+  usage,
+}) {
   fs.mkdirSync(cwd, { recursive: true })
   const flags = [
     'view_image',
@@ -233,6 +248,17 @@ async function codex({ cwd, model, system, messages, tools, delta, invoke, signa
     signal.throwIfAborted()
     const auth = await rpc.request('account/read', { refreshToken: false })
     check(auth.account || auth.requiresOpenaiAuth === false, '请先在本机登录 Codex')
+    if (listOnly) {
+      const rows = []
+      let cursor
+      do {
+        const page = await rpc.request('model/list', { includeHidden: false, cursor })
+        rows.push(...page.data)
+        cursor = page.nextCursor
+        check(rows.length <= 10000 && (!cursor || page.data.length), 'Codex 模型列表异常')
+      } while (cursor)
+      return rows
+    }
     const opts = {
       cwd,
       ephemeral: true,
@@ -332,7 +358,11 @@ async function codex({ cwd, model, system, messages, tools, delta, invoke, signa
       const text =
         '以下为本会话的历史与当前请求，最后一条用户消息是当前任务。\n' + JSON.stringify(messages)
       rpc
-        .request('turn/start', { threadId, input: [{ type: 'text', text, text_elements: [] }] })
+        .request('turn/start', {
+          threadId,
+          ...(effort ? { effort } : {}),
+          input: [{ type: 'text', text, text_elements: [] }],
+        })
         .then((r) => {
           turnId = r.turn.id
         }, reject)
