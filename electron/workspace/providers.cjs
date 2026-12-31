@@ -373,7 +373,7 @@ async function codex({
   }
 }
 async function generate(opts) {
-  const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(300000)])
+  const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(opts.timeoutMs ?? 300000)])
   try {
     return await (opts.connection.kind === 'codex' ? codex : api)({ ...opts, signal })
   } catch (e) {

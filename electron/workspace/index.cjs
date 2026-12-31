@@ -48,12 +48,28 @@ function workspace({
       cwd: path.join(root, 'empty-context'),
     }
   }
-  async function send(d) {
+  const teams = require('../team/service.cjs').service({
+    db,
+    store,
+    send,
+    stop: (id) => active.get(id)?.controller.abort(),
+    publish,
+    signal: lifetime.signal,
+    resources: require('../team/resources.cjs').manager({
+      root,
+      store,
+      skills,
+      signal: lifetime.signal,
+    }),
+  })
+  async function send(d, team) {
     const thread = store.thread(d.id)
+    if (team) thread.directory = team.directory
     if (thread.project != null) store.projectPath(thread.project)
     check(!active.has(d.id), '会话正在回复中')
     const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(300000)])
+    const timeoutMs = team ? 20 * 60_000 : 5 * 60_000
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)])
     const base = options(store.connection(thread.connection), thread.model, signal, thread.effort)
     let text, user
     if (d.retry) {
@@ -98,8 +114,10 @@ function workspace({
     const job = { controller, answer: '', progress: '正在等待模型回复', reply }
     active.set(d.id, job)
     const emit = (data) => publish({ id: d.id, reply, user, ...data })
+    const inFlight = new Map()
     const progress = (message) => {
       job.progress = message
+      if (!inFlight.size) team?.progress(message)
       emit({ progress: message })
     }
     let tokens = null,
@@ -128,8 +146,17 @@ function workspace({
           start,
           String(callId).slice(0, 150),
         ).lastInsertRowid
-        const notify = (state, elapsed) =>
+        const notify = (state, elapsed) => {
+          if (team) {
+            if (state === '待批准' || state === '执行中') inFlight.set(id, name + ' · ' + state)
+            else inFlight.delete(id)
+            const activeTools = [...inFlight.values()]
+            team.progress(
+              activeTools.find((s) => s.endsWith(' · 待批准')) ?? activeTools.at(-1) ?? '整理结果',
+            )
+          }
           emit({ run: { id, message: reply, name, state, elapsed } })
+        }
         notify('执行中', null)
         return (state) => {
           const elapsed = Date.now() - start
@@ -139,6 +166,7 @@ function workspace({
       }
       emit({ started: true })
       const policy = actions({
+        team,
         store,
         library: skills,
         vault: keys,
@@ -162,12 +190,14 @@ function workspace({
       progress('正在等待模型回复')
       await provider({
         ...base,
+        timeoutMs,
         ...policy,
         messages,
         usage,
         progress,
         delta(part) {
           signal.throwIfAborted()
+          if (team && part && !inFlight.size) team.progress('正在撰写成果')
           job.answer += part
           const now = Date.now()
           if (now - last >= 60) {
@@ -190,16 +220,18 @@ function workspace({
           reply,
         )
       update(job.answer, 'done')
+      if (team) return job.answer
     } catch (e) {
       const reason = controller.signal.aborted
         ? '已中断'
         : signal.aborted
           ? '回复超时，请重试'
           : bounded(e.message || '回复失败', 600)
-      update(
-        [job.answer, reason].filter(Boolean).join('\n\n'),
-        controller.signal.aborted ? 'interrupted' : 'failed',
-      )
+      if (!lifetime.signal.aborted)
+        update(
+          [job.answer, reason].filter(Boolean).join('\n\n'),
+          controller.signal.aborted ? 'interrupted' : 'failed',
+        )
       throw Error(reason)
     } finally {
       active.delete(d.id)
@@ -215,9 +247,21 @@ function workspace({
   }
   async function dispatch(op, d = {}) {
     check(!lifetime.signal.aborted, '应用已关闭')
+    if (op.startsWith('team')) return teams.local(op, d)
+    if (
+      ['send', 'summary', 'setEffort', 'select', 'history', 'stop', 'rename'].includes(op) ||
+      (op === 'remove' && d.type === 'thread')
+    ) {
+      check(!teams.isThread(d.id), '请从团队任务查看或操作该会话')
+      store.thread(d.id)
+    }
     switch (op) {
       case 'snapshot':
-        return { ...store.snapshot(), busy: [...active.keys()] }
+        return {
+          ...store.snapshot(),
+          busy: [...active.keys()],
+          teamTasks: teams.progress(),
+        }
       case 'ccScan': {
         if (!d.choose) return cc.scan()
         const directory = await pick()
@@ -319,6 +363,13 @@ function workspace({
       }
       case 'remove':
         if (d.type === 'connection') checkIdle(d.id)
+        if (d.type === 'staff') {
+          check(Number.isSafeInteger(d.id) && d.id > 0, '员工编号无效')
+          check(
+            ![...active.keys()].some((id) => store.thread(id).employee === d.id),
+            '请先停止该员工正在进行的对话',
+          )
+        }
         check(d.type !== 'thread' || !active.has(d.id), '请先停止该会话')
         return store.remove(d.type, d.id)
       case 'importProjects': {
@@ -390,10 +441,12 @@ function workspace({
         active.get(d.id)?.controller.abort()
         return
       case 'skill': {
+        if (d.employee) store.staff(d.employee)
         const { directory, ...rest } = skills.get(d.id, d.employee)
         return rest
       }
       case 'customize':
+        store.staff(d.employee)
         skills.customize(d)
         return
       case 'import': {
@@ -407,6 +460,7 @@ function workspace({
   }
   return {
     dispatch,
+    callTeam: teams.external,
     get busy() {
       return active.size > 0
     },

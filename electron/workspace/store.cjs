@@ -13,7 +13,8 @@ function repository(db, vault) {
       db.prepare('SELECT * FROM connections WHERE id=?').get(id ?? null),
       '请先选择可用的 AI 接口',
     )
-  const staff = (id) => row('SELECT * FROM staff_profiles WHERE id=?', id)
+  const staff = (id) =>
+    row('SELECT s.* FROM staff_profiles s JOIN staff_desks d ON d.employee=s.id WHERE s.id=?', id)
   const servers = () =>
     all('SELECT * FROM mcp_servers').map((s) => ({
       ...s,
@@ -23,7 +24,7 @@ function repository(db, vault) {
     }))
   const mask = ({ secret, source_provider, ...data }) => ({ ...data, hasSecret: !!secret })
   const threadSQL =
-    'SELECT c.*,p.path AS directory FROM conversations c LEFT JOIN projects p ON c.project=p.id'
+    'SELECT c.*,p.path AS directory FROM conversations c JOIN staff_desks d ON d.employee=c.employee LEFT JOIN projects p ON c.project=p.id'
   const thread = (id) => row(threadSQL + ' WHERE c.id=?', id)
   const history = (id) => all('SELECT * FROM messages WHERE conversation=? ORDER BY id', id)
   function messages(id, before = Number.MAX_SAFE_INTEGER) {
@@ -57,9 +58,10 @@ function repository(db, vault) {
         models: JSON.parse(c.models),
         preferences: JSON.parse(c.preferences),
       })),
-      threads: all(threadSQL + ' ORDER BY opened DESC,c.id DESC').map(
-        ({ summary, ...thread }) => thread,
-      ),
+      threads: all(
+        threadSQL +
+          ' WHERE NOT EXISTS(SELECT 1 FROM task_members WHERE thread=c.id) ORDER BY opened DESC,c.id DESC',
+      ).map(({ summary, ...thread }) => thread),
       projects: all(
         'SELECT p.* FROM projects p JOIN workspace_projects w ON w.project=p.id ORDER BY p.id',
       ),
@@ -123,7 +125,7 @@ function repository(db, vault) {
       return d.id
     })
   }
-  function saveStaff(d) {
+  function saveStaff(d, inTeamTransaction = false) {
     const c = d.connection == null || d.connection === 0 ? null : connection(d.connection)
     if (c) {
       const previous = d.id ? staff(d.id) : null
@@ -152,7 +154,7 @@ function repository(db, vault) {
       json([...new Set(d.skills)]),
       json([...new Set(d.grants)]),
     ]
-    return transaction(db, () => {
+    const persist = () => {
       if (d.id) {
         staff(d.id)
         run(
@@ -171,7 +173,8 @@ function repository(db, vault) {
         id,
       )
       return id
-    })
+    }
+    return inTeamTransaction ? persist() : transaction(db, persist)
   }
   function revoke(id) {
     for (const p of all('SELECT id,grants FROM staff_profiles')) {
@@ -179,7 +182,7 @@ function repository(db, vault) {
       run('UPDATE staff_profiles SET grants=? WHERE id=?', json(grants), p.id)
     }
   }
-  async function saveServer(d, confirm, signal) {
+  async function saveServer(d, confirm, signal, requiredTools = []) {
     const def = definition(d)
     const old = d.id ? check(servers().find((s) => s.id === d.id)) : null
     const same =
@@ -202,7 +205,14 @@ function repository(db, vault) {
         '已取消',
       )
     const tools = await connect(def, vault.reveal(secret), signal)
+    signal?.throwIfAborted()
     check(tools.length, '服务没有可用工具')
+    for (const name of requiredTools) {
+      check(
+        tools.some((tool) => tool.name === name),
+        '服务没有所需工具 ' + name,
+      )
+    }
     const unchanged = same && json(old.tools) === json(tools) && !d.clear && !d.token
     const trusted = unchanged
       ? tools.filter((t) => t.readOnly && d.trusted.includes(t.name)).map((t) => t.name)
@@ -260,11 +270,11 @@ function repository(db, vault) {
       if (id !== null) run('UPDATE workspace_projects SET active=1 WHERE project=?', id)
     })
   }
-  function createThread(d, directory) {
+  function createThread(d, directory, inTeamTransaction = false) {
     const p = staff(d.employee),
       c = connection(d.connection)
     check(c.enabled && JSON.parse(c.models).includes(d.model), '接口未启用或模型不可用')
-    return transaction(db, () => {
+    const persist = () => {
       const project = directory ? registerProject(directory) : null
       const id = run(
         'INSERT INTO conversations(employee,project,connection,connection_name,model,effort,title,opened,created) VALUES(?,?,?,?,?,?,?,?,?)',
@@ -286,7 +296,8 @@ function repository(db, vault) {
       if (d.context?.trim())
         addMessage(id, 'user', '已确认带入的背景资料\n' + field(d.context, '上下文', 60000))
       return id
-    })
+    }
+    return inTeamTransaction ? persist() : transaction(db, persist)
   }
   const addMessage = (id, role, content, state = 'done') =>
     run(
@@ -298,7 +309,32 @@ function repository(db, vault) {
       Date.now(),
     ).lastInsertRowid
   function remove(type, id) {
-    if (type === 'connection') {
+    if (type === 'staff') {
+      transaction(db, () => {
+        const employee = staff(id)
+        // A pending plan can reference a permanent employee before task_members exists.
+        const task = db
+          .prepare(
+            `
+          SELECT goal FROM team_tasks t WHERE t.state!='closed' AND (
+            EXISTS (SELECT 1 FROM task_members m WHERE m.task=t.id AND m.employee=?)
+            OR EXISTS (SELECT 1 FROM json_each(t.plan, '$.members') m
+                       WHERE json_extract(m.value, '$.employeeId')=?)
+          ) LIMIT 1`,
+          )
+          .get(employee.id, employee.id)
+        check(!task, '员工仍在团队任务「' + task?.goal + '」中，请先结束该任务')
+        run('DELETE FROM staff_desks WHERE employee=?', id)
+        run('DELETE FROM skill_copies WHERE employee=?', id)
+        // Retain only a history identity when conversations or completed teams reference it.
+        if (all('SELECT 1 FROM conversations WHERE employee=? LIMIT 1', id).length)
+          run(
+            "UPDATE staff_profiles SET prompt='',connection=NULL,model='',effort='',skills='[]',grants='[]' WHERE id=?",
+            id,
+          )
+        else run('DELETE FROM staff_profiles WHERE id=?', id)
+      })
+    } else if (type === 'connection') {
       transaction(db, () => {
         connection(id)
         run("UPDATE staff_profiles SET connection=NULL,model='',effort='' WHERE connection=?", id)

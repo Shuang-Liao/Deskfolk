@@ -45,24 +45,22 @@ const emit = defineEmits<{
   </div>
   <div v-if="status === '模拟协作'" class="card">
     <small><Monitor />{{ tr('小镇 · 模拟协作') }}</small>
-    <button class="outline" @click="emit('show', 'town')">{{ tr('查看交接记录') }}</button>
+    <button class="outline" @click="emit('show', 'town')">
+      {{ tr('查看交接记录') }}
+    </button>
   </div>
-  <div v-else-if="!aiBusy && (!person.id || demo.phase)" class="card">
+  <div v-else-if="!aiBusy && !person.id" class="card">
     <small
       ><Monitor />{{ tr('当前任务') }} <em>{{ tr(status) }}</em></small
     >
     <h3>{{ status === '待命' ? tr('暂无分配任务') : tr(demo.title) }}</h3>
-    <p>{{ tr(status === '待命' ? '工位已就绪，等待主管分派。' : demo.stage.description) }}</p>
+    <p>
+      {{ tr(status === '待命' ? '工位已就绪，等待主管分派。' : demo.stage.description) }}
+    </p>
     <p v-if="demo.latest && status !== '待命'">{{ tr('补充说明 ·') }} {{ demo.latest }}</p>
   </div>
-  <div
-    :class="
-      person.id && (aiBusy || demo.stage.owner !== selected || demo.meeting)
-        ? 'desk-shortcuts'
-        : 'desk-actions'
-    "
-  >
-    <template v-if="!aiBusy && demo.stage.owner === selected && !demo.meeting">
+  <div :class="person.id ? 'desk-shortcuts' : 'desk-actions'">
+    <template v-if="!person.id && !aiBusy && demo.stage.owner === selected && !demo.meeting">
       <form @submit.prevent="emit('supplement')">
         <input maxlength="70" :placeholder="tr('追加模拟要求')" v-model="note" /><button
           :title="tr('发送')"

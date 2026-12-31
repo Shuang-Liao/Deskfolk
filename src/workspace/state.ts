@@ -79,6 +79,7 @@ export type Snapshot = {
   activeProject: number | null
   projects: { id: number; path: string }[]
   busy: number[]
+  teamTasks: import('./teamProgress').TeamProgress[]
 }
 export const data = reactive<Snapshot>({
   staff: [],
@@ -90,6 +91,7 @@ export const data = reactive<Snapshot>({
   projects: [],
   activeProject: null,
   busy: [],
+  teamTasks: [],
 })
 export function projectName(path: string) {
   const name = path.split(/[\\/]/).pop() || path
@@ -109,8 +111,11 @@ export async function call<T = void>(op: string, payload: unknown = {}): Promise
   if (result.error) throw Error(result.error)
   return result.value as T
 }
+let snapshotVersion = 0
 export async function refresh() {
-  Object.assign(data, await call<Snapshot>('snapshot'))
+  const version = ++snapshotVersion
+  const next = await call<Snapshot>('snapshot')
+  if (version === snapshotVersion) Object.assign(data, next)
 }
 export const error = (e: unknown) => toast(e instanceof Error ? e.message : String(e))
 export function clone<T>(v: T): T {

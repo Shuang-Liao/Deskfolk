@@ -2,6 +2,7 @@
 import { say } from '../../i18n/life'
 import { tr } from '../../i18n'
 import { Armchair, ArrowRight, Footprints, Move3d } from 'lucide-vue-next'
+const desktop = !!window.studio?.workspace
 defineProps<{ live: boolean }>()
 const emit = defineEmits<{ start: [] }>()
 </script>
@@ -9,7 +10,9 @@ const emit = defineEmits<{ start: [] }>()
 <template>
   <div class="card">
     <small><Move3d />{{ tr('微缩全景') }}</small>
-    <p>{{ tr('拖动旋转，右键拖动平移，滚轮缩放。点击员工或工位查看任务。按 H 开关标签。') }}</p>
+    <p>
+      {{ tr('拖动旋转，右键拖动平移，滚轮缩放。点击员工或工位查看任务。按 H 开关标签。') }}
+    </p>
   </div>
   <div class="card">
     <small><Footprints />{{ tr('第一人称') }}</small>
@@ -61,15 +64,19 @@ const emit = defineEmits<{ start: [] }>()
     </p>
   </div>
   <div class="card">
-    <p v-if="live">
+    <p v-if="desktop">
+      按 T 或点击老板办公室打开团队任务。点击员工头顶的进度查看本人交付的文件和回复。外部 AI 通过
+      MCP 派工，你在工作室授权和验收。
+    </p>
+    <p v-else-if="live">
       {{
         tr(
           'T 打开工作台，选择岗位，新建任务或选择已有会话。外部会话回复会排队，只有自建任务可以中断。',
         )
       }}
     </p>
-    <small v-if="!live"><Armchair />{{ tr('体验路线') }}</small>
-    <p v-if="!live">
+    <small v-if="!desktop && !live"><Armchair />{{ tr('体验路线') }}</small>
+    <p v-if="!desktop && !live">
       {{
         tr(
           'T 发布任务 → Tab 定位前端工位 → E 提交测试 → 到测试工位通过复核 → 老板验收或退回。按 M 打开会议议题。',

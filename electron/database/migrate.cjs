@@ -22,6 +22,7 @@ function migrate(db) {
     '005_optional_connections.sql',
     '006_model_preferences.sql',
     '007_workspace_projects.sql',
+    '008_team.sql',
   ]
   db.exec(
     'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT DEFAULT CURRENT_TIMESTAMP)',

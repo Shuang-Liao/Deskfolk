@@ -24,4 +24,14 @@ export interface Workstation {
   role: string
   status: string
   aiBusy?: boolean
+  work?: {
+    taskId: string
+    title: string
+    detail: string
+    step?: string
+    upstream?: number[]
+    job?: string
+    done: number
+    total: number
+  }
 }

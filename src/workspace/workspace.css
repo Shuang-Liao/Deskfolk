@@ -61,6 +61,13 @@
 .ws .danger {
   color: #ffa998;
 }
+.ws button.staff-task {
+  color: var(--aqua);
+  padding: 4px 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .ws svg {
   width: 17px;
   height: 17px;

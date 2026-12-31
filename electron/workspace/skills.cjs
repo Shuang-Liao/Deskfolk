@@ -190,7 +190,7 @@ function library(db, dataDir) {
     const body = safeFile(within(info.directory, 'SKILL.md')).toString('utf8')
     return { ...info, body, dependencies: dependencies(info.files, body) }
   }
-  async function install(req, confirm) {
+  async function install(req, confirm, pinned) {
     const to = fs.mkdtempSync(path.join(dir, 'import-'))
     let saved = false
     try {
@@ -201,6 +201,28 @@ function library(db, dataDir) {
       const body = safeFile(within(to, 'SKILL.md')).toString('utf8')
       const { name, description } = metadata(body),
         old = lookup(name)
+      if (pinned) {
+        pinned.signal.throwIfAborted()
+        check(info.version === pinned.version, '技能版本已变化')
+        if (old?.source === info.source)
+          return { name, id: old.id, directory: old.directory, existing: true }
+        // New pins for the same upstream skill must not mutate existing staff grants.
+        const unpin = (source) => source.replace(/\/tree\/[0-9a-f]{40}\//, '/tree/')
+        check(
+          !old || unpin(old.source) === unpin(info.source),
+          '同名技能来源不一致，请在技能中心核对',
+        )
+        const alias = old ? name + '-' + info.version.slice(0, 8) : name
+        check(!lookup(alias), '同名版本已存在，请核对来源')
+        const warnings = dependencies(files(to), body)
+        check(
+          !warnings.some((w) => w.startsWith('需检查') || w.startsWith('缺少')),
+          '技能依赖需人工核对：' + warnings.join('、'),
+        )
+        const id = add.run(alias, description, info.source, info.version, to).lastInsertRowid
+        saved = true
+        return { name: alias, id, directory: to }
+      }
       const accepted = await confirm(
         old ? '更新公共技能 ' + name + '？使用公共版的员工将同步更新。' : '导入 ' + name + '？',
         info.source +
@@ -232,7 +254,10 @@ function library(db, dataDir) {
       db.prepare('DELETE FROM skill_copies WHERE employee=? AND skill=?').run(employee, id)
       return
     }
-    check(metadata(field(body, '技能内容', 200000)).name === current.name, '请保留原技能名称')
+    check(
+      metadata(field(body, '技能内容', 200000)).name === metadata(current.body).name,
+      '请保留原技能名称',
+    )
     const to = path.join(dir, randomUUID())
     fs.mkdirSync(to)
     try {

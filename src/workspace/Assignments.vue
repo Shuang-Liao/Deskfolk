@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string | number">
 import { ref, computed, watch } from 'vue'
 import { Search, ChevronDown } from 'lucide-vue-next'
-import { groups, serverCategory } from './categories'
+import { groups, serverCategory, servicePurpose, toolPurpose } from './categories'
 import type { Server } from './state'
 
 const props = defineProps<{
@@ -29,26 +29,45 @@ const byService = computed(() =>
   props.items.filter((i) => !service.value || i.server?.id === service.value),
 )
 const categories = computed(() => groups(byService.value, (i) => i.category))
-const initialGroups = new Set(
-  categories.value
+// Group grants by service ID, even when two connections have the same name.
+const sections = computed(() => {
+  if (!props.servers)
+    return categories.value.map((g) => ({ ...g, key: g.label, server: undefined, purpose: '' }))
+  const map = new Map<number, { label: string; server: Server; items: typeof props.items }>()
+  for (const item of byService.value) {
+    if (!item.server) continue
+    const key = item.server.id
+    if (!map.has(key)) map.set(key, { label: item.server.name, server: item.server, items: [] })
+    map.get(key)!.items.push(item)
+  }
+  return [...map.entries()].map(([key, group]) => ({
+    key,
+    ...group,
+    purpose: servicePurpose(group.server),
+  }))
+})
+const initialGroups = new Set<number | string>(
+  sections.value
     .filter((g) => g.items.some((i) => selected.value.includes(i.id) || i.badge === '岗位推荐'))
-    .map((g) => g.label),
+    .map((g) => g.key),
 )
-if (!initialGroups.size && categories.value[0]?.items.length <= 5)
-  initialGroups.add(categories.value[0].label)
+if (!initialGroups.size && sections.value[0]?.items.length <= 5)
+  initialGroups.add(sections.value[0].key)
 const results = computed(() => {
   const term = query.value.trim().toLowerCase()
-  return categories.value
-    .filter((g) => !category.value || g.label === category.value)
+  return sections.value
     .map((g) => {
       const items = g.items.filter(
         (i) =>
+          (!category.value || i.category === category.value) &&
           (!onlySelected.value || selected.value.includes(i.id)) &&
           (!term ||
             [
               i.category,
               i.name,
               i.description,
+              i.server && toolPurpose(i).title,
+              i.server && toolPurpose(i).text,
               i.badge,
               i.server?.name,
               i.server && serverCategory(i.server),
@@ -58,7 +77,7 @@ const results = computed(() => {
               .includes(term)),
       )
       return {
-        label: g.label,
+        ...g,
         items,
         count: items.filter((i) => selected.value.includes(i.id)).length,
       }
@@ -108,30 +127,45 @@ function reset() {
   <div :key="JSON.stringify([query, category, service, onlySelected])">
     <details
       v-for="g in results"
-      :key="g.label"
+      :key="g.key"
       :open="
         !!(
           category ||
           query ||
           onlySelected ||
           service ||
-          initialGroups.has(g.label) ||
+          initialGroups.has(g.key) ||
           results.length === 1
         )
       "
       class="assignment"
     >
       <summary>
-        <ChevronDown />{{ g.label }}<small>{{ g.count }} / {{ g.items.length }} 已选</small>
+        <ChevronDown />
+        <span v-if="g.server" class="service-heading">
+          <strong>{{
+            serverCategory(g.server) === '未分类' ? g.label : serverCategory(g.server)
+          }}</strong>
+          <span
+            v-if="serverCategory(g.server) !== '未分类' && serverCategory(g.server) !== g.label"
+            >{{ g.label }}</span
+          >
+          <span class="purpose">{{ g.purpose }}</span>
+        </span>
+        <template v-else>{{ g.label }}</template>
+        <small>{{ g.count }} / {{ g.items.length }} 已选</small>
       </summary>
       <label class="option" v-for="item in g.items" :key="item.id">
         <input type="checkbox" v-model="selected" :value="item.id" />
-        <span
-          ><b v-if="item.server">{{ item.server.name }} / </b>{{ item.name }}
-          <em v-if="item.badge">{{ item.badge }}</em><small v-if="item.description">{{
-            item.description
-          }}</small></span
-        >
+        <span>
+          <template v-if="item.server && toolPurpose(item).title">
+            {{ toolPurpose(item).title }} <b>{{ item.name }}</b>
+          </template>
+          <template v-else>{{ item.name }}</template>
+          <em v-if="item.badge">{{ item.badge }}</em>
+          <small v-if="item.server" :title="item.description">{{ toolPurpose(item).text }}</small>
+          <small v-else-if="item.description">{{ item.description }}</small>
+        </span>
       </label>
     </details>
     <div class="ws-empty" v-if="!results.length">
@@ -142,7 +176,7 @@ function reset() {
   <p class="tip">
     {{
       servers
-        ? '只授权岗位所需的工具。写入、删除和未知风险操作每次都需要确认。'
+        ? '只勾选岗位需要的工具。团队任务可单独授权本任务完全访问。'
         : '在技能中心可以给已入职员工定制专属副本。'
     }}
   </p>
@@ -195,6 +229,23 @@ function reset() {
 }
 .assignment summary svg {
   flex: none;
+}
+.service-heading {
+  min-width: 0;
+  font-size: 14px;
+}
+.service-heading > span {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--dim);
+  margin-left: 8px;
+}
+.service-heading .purpose {
+  display: block;
+  margin: 5px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .assignment:not([open]) svg {
   transform: rotate(-90deg);

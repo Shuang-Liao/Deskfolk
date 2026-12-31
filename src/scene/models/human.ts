@@ -272,6 +272,7 @@ export function human(parent: Parent, id: number, seated: boolean) {
       drinks = false,
       gesture?: Gesture,
       elapsed = 0,
+      look = 0,
     ) {
       const a = t * 1.25 + id * 8.3
       const phase = (t + id * 4.1) % 12
@@ -291,6 +292,7 @@ export function human(parent: Parent, id: number, seated: boolean) {
       body.rotation.x = active ? 0.076 : 0.019 * Math.cos(a)
       head.rotation.y = active ? -0.22 + 0.09 * Math.sin(a * 1.4) : 0.38 * Math.sin(a * 0.62)
       if (meeting) head.rotation.y = 0.58 * Math.sin(a * 0.76)
+      if (look && !active && !meeting && !gesture) head.rotation.y = look * (0.65 + 0.35 * Math.sin(a))
       if (cup.visible) head.rotation.y *= 1 - sip
       head.rotation.x = active
         ? 0.085 + 0.048 * Math.cos(a * 2)
@@ -320,7 +322,7 @@ export function human(parent: Parent, id: number, seated: boolean) {
           ? side * 0.46 * Math.sin(t * 9)
           : seated
             ? active
-              ? 0.038 * Math.sin(t * 14 + id + j * 2)
+              ? 0.082 * Math.sin(t * 14 + id + j * 2)
               : 0.042 + 0.017 * Math.cos(a)
             : 0
         arm.rotation.y = arm.rotation.z = 0

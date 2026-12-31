@@ -3,7 +3,11 @@ import { OFFICE, placePanels } from '../constants/studio'
 import { useLive } from './useLive'
 import type { Panel } from '../types/studio'
 
-export function usePanel(count: () => number, onVisibilityChange: (visible: boolean) => void) {
+export function usePanel(
+  count: () => number,
+  onVisibilityChange: (visible: boolean) => void,
+  openTasks?: () => void,
+) {
   const { live, selectSlot } = useLive()
   const panel = ref<Panel | ''>('')
   const selected = ref(0)
@@ -12,6 +16,11 @@ export function usePanel(count: () => number, onVisibilityChange: (visible: bool
 
   function show(target?: Panel) {
     visiting.value = target === 'person'
+    if (openTasks && (target === 'task' || target === 'meeting')) {
+      panel.value = ''
+      openTasks()
+      return
+    }
     if (
       live.value &&
       (target === 'task' ||

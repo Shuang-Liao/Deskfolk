@@ -3,6 +3,7 @@ import { tr } from '../../i18n'
 import type * as T from 'three'
 import { roster } from '../../constants/people'
 import type { Screen } from '../../types/live'
+import type { Workstation } from '../../types/studio'
 import type { Person } from '../../types/person'
 import type { Layout } from '../layout'
 import { group, box, type Parent } from './geometry'
@@ -99,9 +100,12 @@ export function updateDisplays(
   titles: string[],
   real: boolean,
   screens?: Screen[],
+  stations?: Workstation[],
 ) {
   displays.forEach((t, i) => {
-    if (!changed(t, people[i], status[i], titles[i], screens?.[i])) return
+    const work = stations?.[i]?.work
+    const state = work ? stations![i].status : status[i]
+    if (!changed(t, people[i], state, titles[i] + (work?.detail ?? ''), screens?.[i])) return
     const v = (t.image as HTMLCanvasElement).getContext('2d')!
     v.fillStyle = '#11263c'
     v.fillRect(0, 0, 600, 324)
@@ -151,10 +155,18 @@ export function updateDisplays(
       t.needsUpdate = true
       return
     }
-    v.fillText(tr(status[i] || '任务中心'), 28, 179)
+    v.fillText(tr(state || '任务中心'), 28, 179)
     v.fillStyle = '#cbe4fc'
     v.font = 'bold 30px Microsoft YaHei'
-    v.fillText(tr(status[i] === '待命' ? '等待分配任务' : titles[i]), 28, 235, 540)
+    v.fillText(tr(state === '待命' ? '等待分配任务' : titles[i]), 28, 235, 540)
+    if (work) {
+      v.fillStyle = '#2f506a'
+      v.fillRect(28, 272, 540, 12)
+      v.fillStyle = '#57e5c6'
+      v.fillRect(28, 272, (540 * work.done) / Math.max(work.total, 1), 12)
+      t.needsUpdate = true
+      return
+    }
     for (let j = 0; j < 18; j++) {
       v.fillStyle = ['#50d7c8', '#6391b6', '#f7b262'][j % 3]
       v.fillRect(29 + 30 * j, 292, 22, -8 - ((j * 17 + i) % 27))
